@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio – Merge PDF</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/tools.css">
+</head>
+<body class="tool-page">
+<header id="top">
+  <div class="row nav-row">
+    <a href="index.html" class="brand">
+      <h1>Folio</h1>
+      <span class="page-crumb">Merge PDF</span>
+    </a>
+    <nav class="tool-nav" aria-label="Tools">
+      <a href="index.html" class="nav-link">Home</a>
+      <a href="editor.html" class="nav-link">Open &amp; Edit</a>
+      <a href="bg-remover.html" class="nav-link">Remove BG</a>
+      <a href="compress.html" class="nav-link">Compress</a>
+      <a href="merge.html" class="nav-link active" aria-current="page">Merge</a>
+      <a href="split.html" class="nav-link">Split</a>
+      <a href="protect.html" class="nav-link">Lock / Unlock</a>
+    </nav>
+  </div>
+</header>
+
+<main class="workspace">
+  <section id="dropZone" class="drop-card" tabindex="0" role="button" aria-label="Choose PDF files to merge">
+    <div class="drop-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M5 4h7l4 4v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M9 19v1a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10l-4-4h-1"/><path d="M9.5 11.5h3M11 10v3"/></svg>
+    </div>
+    <h2>Select PDFs to merge</h2>
+    <p>Choose multiple PDFs at once or add them one by one. Reorder them into any sequence, merge with zero quality loss, rename, and download.</p>
+    <button id="chooseBtn" class="pri" type="button">Choose PDFs</button>
+    <p class="drop-hint">Lossless merge — keeps original text, vectors, and image quality intact.</p>
+    <p id="loadErr" class="drop-hint" style="color:#c81e1e;" hidden></p>
+  </section>
+
+  <section id="workArea" class="compress-wrap" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="panel-title">PDF queue</span>
+          <span id="queueSummary" class="panel-sub" style="margin-left:8px;">0 PDFs · 0 pages · 0 KB</span>
+        </div>
+        <div class="btn-row">
+          <button id="addMoreBtn" type="button">+ Add PDFs</button>
+          <button id="clearBtn" type="button">Clear all</button>
+        </div>
+      </div>
+
+      <p class="ctrl-note" style="margin:-4px 0 12px;">Drag rows to reorder, or use the up/down buttons on phone and desktop.</p>
+
+      <ul id="pdfList" class="merge-list" aria-label="PDF files in merge order"></ul>
+
+      <div id="actionRow" class="btn-row" style="margin-top:16px;">
+        <button id="mergeBtn" class="pri full-btn" type="button" disabled>Add at least 2 PDFs to merge</button>
+      </div>
+
+      <div id="progressWrap" class="progress-wrap" style="margin-top:16px;" hidden>
+        <div class="ctrl-label">
+          <span id="progressText">Merging…</span>
+          <span id="progressPct" class="ctrl-val">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button id="cancelBtn" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="resultCard" class="result-card" hidden>
+      <div class="panel-head" style="margin-bottom:0;">
+        <span class="panel-title">Merge complete</span>
+        <span class="panel-sub">Lossless · original quality preserved</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span>Files merged</span>
+          <strong id="statFiles">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>Total pages</span>
+          <strong id="statPages">0</strong>
+        </div>
+        <div class="stat-box saved">
+          <span>Merged size</span>
+          <strong id="statSize">0 KB</strong>
+        </div>
+      </div>
+      <div class="inline-row" style="flex-wrap:wrap;">
+        <input id="outName" type="text" aria-label="Output filename" placeholder="merged" style="min-height:40px; padding:6px 10px; border:1px solid #d9e1e8; border-radius:8px; background:#fff; color:var(--ink); min-width:180px;">
+        <button id="dlBtn" class="pri" type="button" style="min-height:40px; flex:0 0 auto; padding:6px 18px;">Download Merged PDF</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<input type="file" id="pdfFileIn" accept="application/pdf,.pdf" multiple hidden>
+
+<script>
+(function(){
+  var CDN='https://cdn.jsdelivr.net/npm/';
+  function load(src,fb){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;
+    s.onerror=function(){if(!fb)return rej(new Error('Could not load '+src+'. Keep the vendor folder next to merge.html, or connect to the internet.'));load(fb).then(res,rej)};
+    document.head.appendChild(s)})}
+  load('../vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')
+  .then(function(){return load('../js/merge.js')})
+  .catch(function(e){var el=document.getElementById('loadErr');el.textContent=e.message;el.hidden=false;});
+})();
+</script>
+</body>
+</html>
