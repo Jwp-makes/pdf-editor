@@ -1,7 +1,7 @@
 'use strict';
 /* Folio – browser PDF editor. pdf.js renders & reads text; pdf-lib writes the edited file.
    All coordinates in S.objs are PDF points, measured from the page's top-left. */
-pdfjsLib.GlobalWorkerOptions.workerSrc = window.WORKER_SRC || 'vendor/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = window.WORKER_SRC || '../vendor/pdf.worker.min.js';
 const $ = s => document.querySelector(s), uid = () => Math.random().toString(36).slice(2, 9);
 const NS = 'http://www.w3.org/2000/svg';
 const S = { pages: [], objs: [] };                       // undoable state

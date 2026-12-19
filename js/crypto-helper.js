@@ -4,7 +4,7 @@
 (function () {
   const CDN_BASE = 'https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.0/dist/';
   let loadPromise = null;
-  let wasmUrl = 'vendor/qpdf.wasm';
+  let wasmUrl = '../vendor/qpdf.wasm';
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -19,8 +19,8 @@
   function ensureModuleFactory() {
     if (typeof window.Module === 'function') return Promise.resolve(window.Module);
     if (loadPromise) return loadPromise;
-    loadPromise = loadScript('vendor/qpdf.js')
-      .then(() => { wasmUrl = 'vendor/qpdf.wasm'; return window.Module; })
+    loadPromise = loadScript('../vendor/qpdf.js')
+      .then(() => { wasmUrl = '../vendor/qpdf.wasm'; return window.Module; })
       .catch(() => loadScript(CDN_BASE + 'qpdf.js').then(() => {
         wasmUrl = CDN_BASE + 'qpdf.wasm';
         return window.Module;

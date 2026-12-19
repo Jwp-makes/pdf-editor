@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = window.WORKER_SRC || 'vendor/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = window.WORKER_SRC || '../vendor/pdf.worker.min.js';
   const $ = s => document.querySelector(s);
 
   const PRESETS = {

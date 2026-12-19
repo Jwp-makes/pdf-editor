@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Folio – Split / Extract PDF</title>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="tools.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/tools.css">
 </head>
 <body class="tool-page">
 <header id="top">
@@ -167,11 +167,11 @@
   function load(src,fb){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;
     s.onerror=function(){if(!fb)return rej(new Error('Could not load '+src+'. Keep the vendor folder next to split.html, or connect to the internet.'));local=false;load(fb).then(res,rej)};
     document.head.appendChild(s)})}
-  load('vendor/pdf.min.js',CDN+'pdfjs-dist@3.11.174/build/pdf.min.js')
-  .then(function(){return load('vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')})
-  .then(function(){return load('vendor/jszip.min.js',CDN+'jszip@3.10.2/dist/jszip.min.js')})
-  .then(function(){return load('crypto-helper.js')})
-  .then(function(){window.WORKER_SRC=local?'vendor/pdf.worker.min.js':CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return load('split.js')})
+  load('../vendor/pdf.min.js',CDN+'pdfjs-dist@3.11.174/build/pdf.min.js')
+  .then(function(){return load('../vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')})
+  .then(function(){return load('../vendor/jszip.min.js',CDN+'jszip@3.10.2/dist/jszip.min.js')})
+  .then(function(){return load('../js/crypto-helper.js')})
+  .then(function(){window.WORKER_SRC=local?'../vendor/pdf.worker.min.js':CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return load('../js/split.js')})
   .catch(function(e){var el=document.getElementById('loadErr');el.textContent=e.message;el.hidden=false;});
 })();
 </script>

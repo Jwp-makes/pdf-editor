@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Folio – Merge PDF</title>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="tools.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/tools.css">
 </head>
 <body class="tool-page">
 <header id="top">
@@ -108,8 +108,8 @@
   function load(src,fb){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;
     s.onerror=function(){if(!fb)return rej(new Error('Could not load '+src+'. Keep the vendor folder next to merge.html, or connect to the internet.'));load(fb).then(res,rej)};
     document.head.appendChild(s)})}
-  load('vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')
-  .then(function(){return load('merge.js')})
+  load('../vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')
+  .then(function(){return load('../js/merge.js')})
   .catch(function(e){var el=document.getElementById('loadErr');el.textContent=e.message;el.hidden=false;});
 })();
 </script>
