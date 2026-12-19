@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio – Remove Background</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tools.css">
+</head>
+<body class="tool-page">
+<header id="top">
+  <div class="row nav-row">
+    <a href="index.html" class="brand">
+      <h1>Folio</h1>
+      <span class="page-crumb">Remove Background</span>
+    </a>
+    <nav class="tool-nav" aria-label="Tools">
+      <a href="index.html" class="nav-link">Home</a>
+      <a href="editor.html" class="nav-link">Open &amp; Edit</a>
+      <a href="bg-remover.html" class="nav-link active" aria-current="page">Remove BG</a>
+      <a href="compress.html" class="nav-link">Compress</a>
+      <a href="merge.html" class="nav-link">Merge</a>
+      <a href="split.html" class="nav-link">Split</a>
+      <a href="protect.html" class="nav-link">Lock / Unlock</a>
+    </nav>
+  </div>
+</header>
+
+<main class="workspace">
+  <section id="dropZone" class="drop-card" tabindex="0" role="button" aria-label="Choose an image to remove its background">
+    <div class="drop-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.7"/><path d="m21 15.5-4.8-4.8L6 20"/></svg>
+    </div>
+    <h2>Open an image to remove its background</h2>
+    <p>Drop a PNG, JPG, or WebP here, paste from clipboard, or pick a file. Processing stays entirely in your browser.</p>
+    <button id="chooseBtn" class="pri" type="button">Choose Image</button>
+    <p class="drop-hint">Best for solid, white, studio, logo, and light-gradient backgrounds.</p>
+  </section>
+
+  <section id="editor" class="tool-layout" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div class="file-chip">
+          <strong id="imgName">image.png</strong>
+          <span id="imgDims">0 × 0</span>
+        </div>
+        <div class="btn-row">
+          <button id="compareBtn" type="button">Show Original</button>
+          <button id="undoBtn" class="icon-btn" type="button" aria-label="Undo" data-tip="Undo · Ctrl+Z" disabled><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4.5 9H14a6 6 0 0 1 0 12h-2"/></svg></button>
+          <button id="redoBtn" class="icon-btn" type="button" aria-label="Redo" data-tip="Redo · Ctrl+Shift+Z" disabled><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5m4.5 5H10a6 6 0 0 0 0 12h2"/></svg></button>
+          <button id="resetBtn" type="button">Reset</button>
+          <button id="newImgBtn" type="button">New Image</button>
+        </div>
+      </div>
+
+      <div id="stageWrap" class="stage-wrap bg-check">
+        <canvas id="bgCanvas" class="cursor-pick"></canvas>
+        <span id="compareBadge" class="compare-badge" hidden>Original</span>
+      </div>
+
+      <div class="stage-bar stage-bar-end">
+        <div class="swatch-row" aria-label="Preview background">
+          <span class="panel-sub">Backdrop:</span>
+          <button type="button" id="bgTransparentBtn" class="swatch swatch-check on" aria-label="Transparent checkerboard" title="Transparent"></button>
+          <label class="swatch-picker on-idle" id="bgColorWrap" title="Pick any backdrop color">
+            <input type="color" id="bgColorPicker" value="#ffffff" aria-label="Choose backdrop color">
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel ctrl-panel" aria-label="Background removal controls">
+      <div class="ctrl-group">
+        <button id="autoBtn" class="pri full-btn" type="button">Auto Remove Background</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Tool mode</span></div>
+        <div class="seg seg-3">
+          <button type="button" data-mode="pick" class="on">Pick</button>
+          <button type="button" data-mode="erase">Erase</button>
+          <button type="button" data-mode="restore">Restore</button>
+        </div>
+        <div id="brushOpts" hidden>
+          <div class="ctrl-label" style="margin-top:8px;">
+            <span>Brush size</span>
+            <span id="brushVal" class="ctrl-val">24 px</span>
+          </div>
+          <input id="brushSize" type="range" min="1" max="140" value="24">
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Tolerance</span>
+          <span id="tolVal" class="ctrl-val">20</span>
+        </div>
+        <input id="tolRange" type="range" min="2" max="90" value="20">
+        <p class="ctrl-note">Higher removes more similar shades around the background.</p>
+        <div class="ctrl-label" style="margin-top:6px;">
+          <span>Edge softness</span>
+          <span id="featherVal" class="ctrl-val">2</span>
+        </div>
+        <input id="featherRange" type="range" min="0" max="8" value="2">
+        <p class="ctrl-note">Higher blends edges smoothly to avoid jagged lines.</p>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Export</span></div>
+        <label style="color:var(--ink); font-size:12.5px; justify-content:space-between; width:100%;">
+          Format
+          <select id="outFmt" style="width:155px;">
+            <option value="png">PNG (transparent)</option>
+            <option value="webp">WebP (transparent)</option>
+            <option value="jpeg">JPEG (.jpg)</option>
+          </select>
+        </label>
+        <p id="jpgNote" class="ctrl-note warn-note" hidden>JPEG cannot store transparency (the format has no alpha channel), so transparent areas save as black. Use PNG or WebP to keep a transparent background.</p>
+        <input id="outName" type="text" placeholder="filename-no-bg" aria-label="Output filename">
+        <button id="downloadBtn" class="pri full-btn" type="button">Download Image</button>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<div id="brushCursor" aria-hidden="true"></div>
+<input type="file" id="imgFileIn" accept="image/*" hidden>
+<script src="bg-remover.js"></script>
+</body>
+</html>

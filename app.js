@@ -8,7 +8,7 @@ const S = { pages: [], objs: [] };                       // undoable state
 const P = { fam: 'Helvetica', size: 14, tcolor: '#111111', b: false, i: false, dcolor: '#e11d48', dw: 3 };
 const FF = { Helvetica: 'Helvetica,Arial,sans-serif', Times: '"Times New Roman",Times,serif', Courier: '"Courier New",Courier,monospace' };
 const imgs = {}, meta = {}, pageEls = new Map();
-let srcBytes = null, scale = 1.25, tool = 'select', sel = null, hist = [], hi = -1, fname = 'document', clipboardObj = null, lastPointer = null, fitToViewport = true;
+let srcBytes = null, scale = 1.25, tool = 'select', sel = null, hist = [], hi = -1, fname = 'document', clipboardObj = null, lastPointer = null, fitToViewport = true, sessionLockPw = null;
 
 /* ---------- history ---------- */
 const snap = () => JSON.stringify(S);
@@ -25,29 +25,48 @@ function load(s) {
 }
 const undo = () => { if (hi > 0) load(hist[--hi]); };
 const redo = () => { if (hi < hist.length - 1) load(hist[++hi]); };
-function refresh() { syncPages(); renderObjs(); updUI(); }
+function refresh() { syncPages(); renderObjs(); updUI(); dispatchEvent(new CustomEvent('folio:refresh')); }
 
 /* ---------- opening documents ---------- */
+async function loadPdfBytes(bytes, fileName, lockPw = null) {
+  srcBytes = bytes;
+  sessionLockPw = lockPw;
+  const doc = await pdfjsLib.getDocument({ data: srcBytes.slice() }).promise;
+  resetDoc(); S.pages = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const pg = await doc.getPage(n), vp = pg.getViewport({ scale: 1 }), id = uid();
+    meta[id] = { page: pg, vp };
+    S.pages.push({ id, src: n, w: vp.width, h: vp.height, rot: vp.rotation, vrot: 0 });
+  }
+  fitToViewport = true; scale = fittedScale(S.pages[0]);
+  fname = (fileName || 'document.pdf').replace(/\.pdf$/i, ''); $('#fname').textContent = fileName || 'document.pdf';
+  hist = [snap()]; hi = 0; refresh();
+  dispatchEvent(new CustomEvent('folio:docloaded', { detail: { locked: !!lockPw, name: fileName } }));
+}
 async function openFile(file) {
   try {
-    srcBytes = new Uint8Array(await file.arrayBuffer());
-    const doc = await pdfjsLib.getDocument({ data: srcBytes.slice() }).promise;
-    resetDoc(); S.pages = [];
-    for (let n = 1; n <= doc.numPages; n++) {
-      const pg = await doc.getPage(n), vp = pg.getViewport({ scale: 1 }), id = uid();
-      meta[id] = { page: pg, vp };
-      S.pages.push({ id, src: n, w: vp.width, h: vp.height, rot: vp.rotation });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (window.FolioQpdf) {
+      const isLocked = await window.FolioQpdf.checkLocked(bytes);
+      if (isLocked && typeof window.FolioPromptUnlock === 'function') {
+        window.FolioPromptUnlock(bytes, file.name || 'document.pdf');
+        return;
+      }
     }
-    fitToViewport = true; scale = fittedScale(S.pages[0]);
-    fname = file.name.replace(/\.pdf$/i, ''); $('#fname').textContent = file.name;
-    hist = [snap()]; hi = 0; refresh();
+    await loadPdfBytes(bytes, file.name, null);
   } catch (err) {
+    if (err && err.name === 'PasswordException' && typeof window.FolioPromptUnlock === 'function') {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      window.FolioPromptUnlock(bytes, file.name || 'document.pdf');
+      return;
+    }
     alert('This file could not be opened. It may be damaged or password-protected.\n\n' + err.message);
   }
 }
 function newBlank() {
-  srcBytes = null; resetDoc(); fname = 'Untitled'; $('#fname').textContent = 'Untitled.pdf';
-  S.pages = [{ id: uid(), src: 0, w: 595, h: 842 }]; fitToViewport = true; scale = fittedScale(S.pages[0]); hist = [snap()]; hi = 0; refresh();
+  srcBytes = null; sessionLockPw = null; resetDoc(); fname = 'Untitled'; $('#fname').textContent = 'Untitled.pdf';
+  S.pages = [{ id: uid(), src: 0, w: 595, h: 842, vrot: 0 }]; fitToViewport = true; scale = fittedScale(S.pages[0]); hist = [snap()]; hi = 0; refresh();
+  dispatchEvent(new CustomEvent('folio:docloaded', { detail: { locked: false, name: 'Untitled.pdf' } }));
 }
 function fittedScale(page) {
   return innerWidth <= 760 ? Math.max(.5, Math.min(1.25, (innerWidth - 20) / page.w)) : 1.25;
@@ -70,6 +89,8 @@ function syncPages() {
     if (!el) { el = buildPage(p); pageEls.set(p.id, el); }
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
     el.querySelector('.pn').textContent = 'Page ' + (i + 1) + ' of ' + S.pages.length;
+    const rb = el.querySelector('[data-a="rot-reset"]');
+    if (rb) rb.hidden = !((p.vrot || 0) % 360);
   });
   document.body.classList.toggle('nodoc', !S.pages.length);
   updatePageNav();
@@ -77,24 +98,50 @@ function syncPages() {
 function buildPage(p) {
   const el = document.createElement('section');
   el.className = 'pw'; el.dataset.id = p.id; el.style.width = p.w * scale + 'px';
-  el.innerHTML = `<div class="ph"><span class="pn"></span><span><button class="icon-btn page-action" data-a="add" aria-label="Add blank page after" data-tip="Add blank page after" data-label="Add page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button><button class="icon-btn page-action" data-a="del" aria-label="Delete page" data-tip="Delete page" data-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></span></div>
+  el.innerHTML = `<div class="ph"><span class="pn"></span><span class="ph-edit"><button class="icon-btn page-action" data-a="add" aria-label="Add blank page after" data-tip="Add blank page after" data-label="Add page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button><button class="icon-btn page-action" data-a="del" aria-label="Delete page" data-tip="Delete page" data-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></span><span class="ph-view"><button class="icon-btn page-action" data-a="rot-ccw" aria-label="Rotate 90° left" data-tip="Rotate 90° left" data-label="Left"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button class="icon-btn page-action" data-a="rot-cw" aria-label="Rotate 90° right" data-tip="Rotate 90° right" data-label="Right"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="icon-btn page-action" data-a="rot-180" aria-label="Rotate 180°" data-tip="Flip 180°" data-label="180°"><svg viewBox="0 0 24 24"><path d="M7 10V5m0 0-3 3m3-3 3 3M17 14v5m0 0-3-3m3 3 3-3"/></svg></button><button class="icon-btn page-action" data-a="rot-reset" aria-label="Reset rotation" data-tip="Reset to 0°" data-label="0°" hidden><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button></span></div>
   <div class="page" style="width:${p.w * scale}px;height:${p.h * scale}px">${p.src ? '<canvas></canvas>' : ''}<div class="textLayer"></div><div class="ov"></div><div class="eb"></div><div class="cap"></div></div>`;
-  el.querySelector('.ph').onclick = e => { const a = e.target.dataset.a; if (a === 'add') addBlank(p.id); if (a === 'del') delPage(p.id); };
+  el.querySelector('.ph').onclick = e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    const a = btn.dataset.a;
+    if (a === 'add') addBlank(p.id);
+    else if (a === 'del') delPage(p.id);
+    else if (a === 'rot-ccw') rotatePageBy(p.id, -90);
+    else if (a === 'rot-cw') rotatePageBy(p.id, 90);
+    else if (a === 'rot-180') rotatePageBy(p.id, 180);
+    else if (a === 'rot-reset') rotatePageBy(p.id, 0, true);
+  };
   bindCap(el.querySelector('.cap'), p.id);
   if (p.src) io.observe(el);
   return el;
 }
 async function paint(id) {
-  const el = pageEls.get(id), m = meta[id]; if (!el || !m) return;
+  const el = pageEls.get(id), m = meta[id], pgState = S.pages.find(x => x.id === id); if (!el || !m || !pgState) return;
   try {
-    const vp = m.page.getViewport({ scale }), c = el.querySelector('canvas'), r = window.devicePixelRatio || 1;
+    const totalRot = ((pgState.rot || 0) + (pgState.vrot || 0) + 360) % 360;
+    const vp = m.page.getViewport({ scale, rotation: totalRot }), c = el.querySelector('canvas'), r = window.devicePixelRatio || 1;
     c.width = vp.width * r; c.height = vp.height * r; c.style.width = vp.width + 'px'; c.style.height = vp.height + 'px';
     await m.page.render({ canvasContext: c.getContext('2d'), viewport: vp, transform: r === 1 ? null : [r, 0, 0, r, 0, 0] }).promise;
     m.tc = m.tc || await m.page.getTextContent();
-    const textTask = pdfjsLib.renderTextLayer({ textContent: m.tc, container: el.querySelector('.textLayer'), viewport: vp, textDivs: [] });
+    const tl = el.querySelector('.textLayer'); tl.innerHTML = '';
+    const textTask = pdfjsLib.renderTextLayer({ textContent: m.tc, container: tl, viewport: vp, textDivs: [] });
     if (textTask && textTask.promise) await textTask.promise;
     editBoxes(id, el);
   } catch (e) { console.warn('Page render failed', e); }
+}
+function rotatePageBy(id, deg, absolute = false) {
+  const pg = S.pages.find(p => p.id === id); if (!pg) return;
+  pg.vrot = absolute ? ((deg % 360) + 360) % 360 : (((pg.vrot || 0) + deg) % 360 + 360) % 360;
+  const m = meta[id];
+  if (m && m.page) {
+    const totalRot = ((pg.rot || 0) + pg.vrot + 360) % 360;
+    const vp = m.page.getViewport({ scale: 1, rotation: totalRot });
+    pg.w = vp.width; pg.h = vp.height; m.vp = vp;
+  } else {
+    if (!absolute && (Math.abs(deg) === 90 || Math.abs(deg) === 270)) { const tmp = pg.w; pg.w = pg.h; pg.h = tmp; }
+  }
+  const old = pageEls.get(id);
+  if (old) { io.unobserve(old); old.remove(); pageEls.delete(id); }
+  commit();
 }
 
 /* ---------- page operations ---------- */
@@ -139,7 +186,7 @@ let pageNavFrame = false;
 addEventListener('scroll', () => {
   if (pageNavFrame) return;
   pageNavFrame = true;
-  requestAnimationFrame(() => { pageNavFrame = false; updatePageNav(); });
+  requestAnimationFrame(() => { pageNavFrame = false; updatePageNav(); dispatchEvent(new CustomEvent('folio:scroll')); });
 }, { passive: true });
 
 /* ---------- objects: render ---------- */
@@ -487,6 +534,10 @@ async function exportPdf() {
     const embedded = {}; let skipped = 0;
     for (const p of S.pages) {
       const page = p.src && copied[p.src - 1] ? out.addPage(copied[p.src - 1]) : out.addPage([p.w, p.h]);
+      if (p.vrot) {
+        const curRot = page.getRotation ? page.getRotation().angle : 0;
+        page.setRotation(degrees(((curRot + p.vrot) % 360 + 360) % 360));
+      }
       const os = S.objs.filter(o => o.pg === p.id); if (!os.length) continue;
       if (p.rot) { skipped++; continue; }
       const m = meta[p.id], conv = (x, y) => p.src && m ? m.vp.convertToPdfPoint(x, y) : [x, p.h - y];
@@ -519,10 +570,54 @@ async function exportPdf() {
         }
       }
     }
-    const blob = new Blob([await out.save()], { type: 'application/pdf' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = fname + '.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    let outBytes = new Uint8Array(await out.save());
+    let suffix = '';
+    if (sessionLockPw && window.FolioQpdf) {
+      const keep = window.FolioDownloadMode ? window.FolioDownloadMode() : 'keep';
+      if (keep === 'keep') {
+        outBytes = await window.FolioQpdf.encryptPdf(outBytes, sessionLockPw, sessionLockPw, { print: true, modify: true, extract: true });
+      } else {
+        suffix = '_unlocked';
+      }
+    }
+    const blob = new Blob([outBytes], { type: 'application/pdf' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fname + suffix + '.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     if (skipped) alert(skipped + ' rotated page(s) were saved without your edits (rotated pages are not supported yet).');
   } catch (err) { alert('Could not save the PDF.\n\n' + err.message); }
   btn.disabled = false; btn.setAttribute('aria-label', 'Download PDF'); btn.dataset.tip = 'Download PDF';
 }
 updUI();
+window.FolioEditor = {
+  getState: () => ({
+    pages: S.pages.map(p => ({ id: p.id, w: p.w, h: p.h, rot: ((p.rot || 0) + (p.vrot || 0) + 360) % 360, vrot: p.vrot || 0, src: p.src })),
+    currentId: S.pages.length ? currentPage() : null,
+    scale,
+    hasDoc: S.pages.length > 0,
+    locked: !!sessionLockPw
+  }),
+  getPageObj: id => meta[id]?.page || null,
+  loadUnlockedBytes: (bytes, name, lockPw) => loadPdfBytes(bytes, name, lockPw),
+  rotatePage: (id, deg, abs) => rotatePageBy(id, deg, abs),
+  fitWidth: () => {
+    if (!S.pages.length) return;
+    const p = S.pages.find(x => x.id === currentPage()) || S.pages[0];
+    const docEl = $('#doc');
+    const avail = Math.max(240, (docEl ? docEl.clientWidth : innerWidth) - 36);
+    setScale(Math.min(2.5, Math.max(0.5, avail / p.w)), true);
+  },
+  fitPage: () => {
+    if (!S.pages.length) return;
+    const p = S.pages.find(x => x.id === currentPage()) || S.pages[0];
+    const topH = $('#top') ? $('#top').getBoundingClientRect().height : 64;
+    const docEl = $('#doc');
+    const availW = Math.max(240, (docEl ? docEl.clientWidth : innerWidth) - 36);
+    const availH = Math.max(240, innerHeight - topH - 56);
+    setScale(Math.min(2.5, Math.max(0.5, Math.min(availW / p.w, availH / p.h))), true);
+  },
+  jumpToPage: n => {
+    const input = $('#pageJump');
+    if (!input || !S.pages.length) return;
+    input.value = Math.max(1, Math.min(S.pages.length, n));
+    goToPage();
+  }
+};

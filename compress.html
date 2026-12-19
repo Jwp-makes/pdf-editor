@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio – Compress PDF</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tools.css">
+</head>
+<body class="tool-page">
+<header id="top">
+  <div class="row nav-row">
+    <a href="index.html" class="brand">
+      <h1>Folio</h1>
+      <span class="page-crumb">Compress PDF</span>
+    </a>
+    <nav class="tool-nav" aria-label="Tools">
+      <a href="index.html" class="nav-link">Home</a>
+      <a href="editor.html" class="nav-link">Open &amp; Edit</a>
+      <a href="bg-remover.html" class="nav-link">Remove BG</a>
+      <a href="compress.html" class="nav-link active" aria-current="page">Compress</a>
+      <a href="merge.html" class="nav-link">Merge</a>
+      <a href="split.html" class="nav-link">Split</a>
+      <a href="protect.html" class="nav-link">Lock / Unlock</a>
+    </nav>
+  </div>
+</header>
+
+<main class="workspace">
+  <section id="dropZone" class="drop-card" tabindex="0" role="button" aria-label="Choose a PDF to compress">
+    <div class="drop-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M12 11v6m-2.5-2.5L12 17l2.5-2.5"/><path d="M3 12h2m14 0h2"/></svg>
+    </div>
+    <h2>Open a PDF to compress</h2>
+    <p>Drop a PDF here or choose one from your device. Compression runs completely in your browser; nothing is uploaded.</p>
+    <button id="chooseBtn" class="pri" type="button">Choose PDF</button>
+    <p id="loadErr" class="drop-hint" style="color:#c81e1e;" hidden></p>
+  </section>
+
+  <section id="workArea" class="compress-wrap" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Selected PDF</span>
+        <button id="changeBtn" type="button">Choose another PDF</button>
+      </div>
+      <div class="preview-strip">
+        <div class="pdf-thumb">
+          <canvas id="thumbCanvas"></canvas>
+        </div>
+        <div class="pdf-meta">
+          <h3 id="pdfName">document.pdf</h3>
+          <p id="pdfInfo">0 pages · 0 KB</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Compression level</span>
+        <span id="activeSummary" class="panel-sub">Scale ~1.5x · JPEG quality 0.78</span>
+      </div>
+
+      <div class="preset-grid" role="group" aria-label="Compression presets">
+        <button type="button" class="preset-card" data-preset="lossless">
+          <div class="preset-head">
+            <strong>Lossless / Structural Only</strong>
+            <span class="preset-tag">No quality loss</span>
+          </div>
+          <span class="preset-stat">Object streams · Original resolution</span>
+          <span>Re-saves with object streams, strips unused metadata, and removes unreferenced objects. Preserves 100% of selectable text, vectors &amp; image pixels.</span>
+          <span class="preset-note">Note: If your 50MB PDF is mostly uncompressed scanned images, lossless mode won't shrink it much.</span>
+        </button>
+
+        <button type="button" class="preset-card on" data-preset="balanced">
+          <div class="preset-head">
+            <strong>Balanced</strong>
+            <span class="preset-tag tag-rec">Recommended</span>
+          </div>
+          <span class="preset-stat">Scale ~1.5x · JPEG quality 0.78</span>
+          <span>Re-encodes page visuals at high crispness. Dramatically shrinks 20–50MB image-heavy PDFs while keeping text and diagrams sharp.</span>
+        </button>
+
+        <button type="button" class="preset-card" data-preset="strong">
+          <div class="preset-head">
+            <strong>Strong Compression</strong>
+            <span class="preset-tag">Smallest size</span>
+          </div>
+          <span class="preset-stat">Scale ~1.25x · JPEG quality 0.62</span>
+          <span>Best for maximum size reduction when sharing via email or portals with strict upload limits.</span>
+        </button>
+
+        <button type="button" class="preset-card" data-preset="custom">
+          <div class="preset-head">
+            <strong>Custom</strong>
+            <span class="preset-tag">Fine-tune</span>
+          </div>
+          <span class="preset-stat" id="customCardStat">Scale ~1.50x · JPEG quality 0.78</span>
+          <span>Manually adjust render scale (DPI), JPEG quality, and optional grayscale conversion for black-and-white scans.</span>
+        </button>
+      </div>
+
+      <div id="customBox" class="custom-box" style="margin-top:14px;" hidden>
+        <div class="slider-row">
+          <div class="ctrl-label">
+            <span>Render scale (DPI)</span>
+            <span id="dpiVal" class="ctrl-val">1.50× (108 DPI)</span>
+          </div>
+          <input id="dpiRange" type="range" min="72" max="180" step="6" value="108">
+          <p class="ctrl-note">Lower DPI shrinks page pixel dimensions for much smaller files; higher DPI keeps zoomed-in text and diagrams sharper.</p>
+        </div>
+        <div class="slider-row">
+          <div class="ctrl-label">
+            <span>Image quality (JPEG)</span>
+            <span id="qualVal" class="ctrl-val">0.78 (78%)</span>
+          </div>
+          <input id="qualRange" type="range" min="25" max="95" value="78">
+          <p class="ctrl-note">Lower JPEG quality cuts file size strongly, while values below 0.55 can make text edges look soft or blocky.</p>
+        </div>
+      </div>
+
+      <div id="grayBox" class="gray-option" style="margin-top:12px;">
+        <label class="check-row">
+          <input id="grayCheck" type="checkbox">
+          <span><strong>Convert to grayscale</strong></span>
+        </label>
+        <p class="ctrl-note" style="margin:3px 0 0 24px;">Removes color data and saves pages in shades of gray—ideal for scanned documents and text PDFs to shrink file size further.</p>
+      </div>
+
+      <div id="actionRow" class="btn-row" style="margin-top:16px;">
+        <button id="compressBtn" class="pri full-btn" type="button">Compress PDF</button>
+      </div>
+
+      <div id="progressWrap" class="progress-wrap" style="margin-top:16px;" hidden>
+        <div class="ctrl-label">
+          <span id="progressText">Preparing…</span>
+          <span id="progressPct" class="ctrl-val">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button id="cancelBtn" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="resultCard" class="result-card" hidden>
+      <div class="panel-head" style="margin-bottom:0;">
+        <span id="resultTitle" class="panel-title">Compression complete</span>
+        <span id="resultNote" class="panel-sub"></span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span>Original</span>
+          <strong id="origSize">0 KB</strong>
+        </div>
+        <div class="stat-box">
+          <span>Compressed</span>
+          <strong id="compSize">0 KB</strong>
+        </div>
+        <div class="stat-box saved">
+          <span id="savedLabel">Saved</span>
+          <strong id="savedPct">0%</strong>
+        </div>
+      </div>
+      <div class="inline-row" style="flex-wrap:wrap;">
+        <input id="outName" type="text" aria-label="Output filename" placeholder="document-compressed" style="min-height:40px; padding:6px 10px; border:1px solid #d9e1e8; border-radius:8px; background:#fff; color:var(--ink); min-width:180px;">
+        <button id="dlBtn" class="pri" type="button" style="min-height:40px; flex:0 0 auto; padding:6px 18px;">Download Compressed PDF</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<input type="file" id="pdfFileIn" accept="application/pdf,.pdf" hidden>
+
+<script>
+(function(){
+  var CDN='https://cdn.jsdelivr.net/npm/',local=true;
+  function load(src,fb){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;
+    s.onerror=function(){if(!fb)return rej(new Error('Could not load '+src+'. Keep the vendor folder next to compress.html, or connect to the internet.'));local=false;load(fb).then(res,rej)};
+    document.head.appendChild(s)})}
+  load('vendor/pdf.min.js',CDN+'pdfjs-dist@3.11.174/build/pdf.min.js')
+  .then(function(){return load('vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')})
+  .then(function(){window.WORKER_SRC=local?'vendor/pdf.worker.min.js':CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return load('compress.js')})
+  .catch(function(e){var el=document.getElementById('loadErr');el.textContent=e.message;el.hidden=false;});
+})();
+</script>
+</body>
+</html>

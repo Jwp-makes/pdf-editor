@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio – Open &amp; Edit PDF</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="editor-view.css">
+</head>
+<body data-tool="select" class="nodoc mode-view">
+<header id="top">
+  <div class="row">
+    <a href="index.html" class="home-link icon-btn" aria-label="Back to Folio Home" data-tip="All tools · Home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V20h13V9.5M9.5 20v-5.5h5V20"/></svg></a>
+    <h1><a href="index.html" class="brand-link">Folio</a></h1>
+    <span id="fname">No file open</span>
+    <button id="rename" class="icon-btn" aria-label="Rename PDF" data-tip="Rename PDF"><svg viewBox="0 0 24 24"><path d="M4 16.5V20h3.5L19 8.5 15.5 5 4 16.5ZM13.5 7l3.5 3.5"/></svg></button>
+
+    <div class="mode-switch" role="group" aria-label="PDF mode">
+      <button id="modeViewBtn" type="button" class="on" aria-pressed="true">View</button>
+      <button id="modeEditBtn" type="button" aria-pressed="false">Edit</button>
+    </div>
+
+    <div class="g"><button id="open" class="icon-btn" aria-label="Open PDF" data-tip="Open PDF"><svg viewBox="0 0 24 24"><path d="M3.5 12.5v6A2 2 0 0 0 5.5 20h13a2 2 0 0 0 2-2v-6M12 3v12m-5-5 5 5 5-5"/></svg></button><button id="new" class="icon-btn" aria-label="New blank PDF" data-tip="New blank PDF"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="g edit-only"><button id="undo" class="icon-btn" aria-label="Undo" data-tip="Undo · Ctrl+Z"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4.5 9H14a6 6 0 0 1 0 12h-2"/></svg></button><button id="redo" class="icon-btn" aria-label="Redo" data-tip="Redo · Ctrl+Shift+Z"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5m4.5 5H10a6 6 0 0 0 0 12h2"/></svg></button></div>
+
+    <button id="thumbsToggle" class="icon-btn doc-only" type="button" aria-label="Toggle thumbnails" data-tip="Thumbnails sidebar" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="16" rx="1"/><rect x="12" y="4" width="9" height="16" rx="1"/></svg></button>
+
+    <div class="g"><button id="zout" class="icon-btn" aria-label="Zoom out" data-tip="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M7.5 10.8h6.6"/></svg></button><span id="zl">125%</span><button id="zin" class="icon-btn" aria-label="Zoom in" data-tip="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M7.5 10.8h6.6m-3.3-3.3v6.6"/></svg></button></div>
+
+    <div class="g view-only doc-only">
+      <button id="fitWidthBtn" class="fit-btn" type="button" title="Fit page width">Fit Width</button>
+      <button id="fitPageBtn" class="fit-btn" type="button" title="Fit entire page">Fit Page</button>
+    </div>
+
+    <div id="pageNav" class="page-nav" aria-label="Page navigation"><span class="page-label">Page</span><input id="pageJump" type="number" min="1" value="1" aria-label="Current page" title="Enter page number and press Enter"><span aria-hidden="true">/</span><span id="pageTotal">0</span></div>
+
+    <button id="lockBadgeBtn" class="lock-pill" type="button" hidden title="Change whether download keeps or removes password">Locked on save</button>
+    <button id="dl" class="pri icon-btn" aria-label="Download PDF" data-tip="Download PDF"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></button>
+  </div>
+  <div class="row edit-row">
+    <div class="g">
+      <button data-t="select" class="on icon-btn" aria-label="Select" data-tip="Select · move, Ctrl+C/V to copy" data-label="Select"><svg viewBox="0 0 24 24"><path d="m5 3 13 10-6 .7-3 5.3L5 3Z"/></svg></button>
+      <button data-t="edit" class="icon-btn" aria-label="Edit text" data-tip="Edit existing text" data-label="Edit"><svg viewBox="0 0 24 24"><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-2L4 18v2ZM13.5 7.5l3 3"/></svg></button>
+      <button data-t="text" class="icon-btn" aria-label="Add text" data-tip="Add text" data-label="Text"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2M12 4v16m-4 0h8"/></svg></button>
+      <button data-t="draw" class="icon-btn" aria-label="Draw" data-tip="Freehand draw · switch to Select to move or delete" data-label="Draw"><svg viewBox="0 0 24 24"><path d="M4 17c4-8 6 5 10-3s5-5 6-7M3 21h18"/></svg></button>
+      <button id="img" class="icon-btn" aria-label="Add image" data-tip="Add image" data-label="Image"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button>
+      <button id="blank" class="icon-btn" aria-label="Add blank page" data-tip="Add blank page" data-label="Page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button>
+      <button id="del" class="icon-btn" aria-label="Delete selected" data-tip="Delete selected · Backspace" data-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button>
+    </div>
+    <div class="g props">
+      <label>Font <select id="fam"><option>Helvetica</option><option>Times</option><option>Courier</option></select></label>
+      <label>Size <input id="size" type="number" min="4" max="200" value="14"></label>
+      <button id="bold" title="Bold"><b>B</b></button><button id="ital" title="Italic"><i>I</i></button>
+      <label>Text <input id="tcolor" type="color" value="#111111"></label>
+      <label>Pen <input id="dcolor" type="color" value="#e11d48"></label>
+      <label>Width <select id="dw"><option>1</option><option>2</option><option selected>3</option><option>5</option><option>8</option></select></label>
+    </div>
+  </div>
+</header>
+
+<div id="empty">
+  <h2>Open a PDF to view or edit</h2>
+  <p>Drop a file anywhere on this page (including password-protected PDFs), or choose one. Everything stays in your browser; nothing is uploaded.</p>
+  <button id="open2" class="pri">Open PDF</button> <button id="new2">New blank PDF</button>
+</div>
+
+<div class="editor-shell">
+  <aside id="thumbSidebar" class="thumb-sidebar" aria-label="Page thumbnails" hidden>
+    <div class="thumb-side-head">
+      <span>Pages</span>
+      <button id="thumbCloseBtn" class="icon-btn" type="button" aria-label="Close thumbnails"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="sideThumbList" class="side-thumb-list"></div>
+  </aside>
+  <div id="sideBackdrop" class="side-backdrop" hidden></div>
+  <main id="doc"></main>
+</div>
+
+<!-- Inline unlock modal for password-protected PDFs -->
+<div id="unlockModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="unlockModalTitle">
+  <div class="modal-card">
+    <h2 id="unlockModalTitle">Password required</h2>
+    <p id="unlockModalSub">This PDF is protected. Enter its password to unlock and open it in this session.</p>
+    <div class="modal-pw-row">
+      <input id="modalPw" type="password" placeholder="Enter PDF password" autocomplete="current-password">
+      <button id="modalTogglePw" type="button">Show</button>
+    </div>
+    <div class="modal-choice">
+      <label><input type="radio" name="dlLockMode" value="keep" checked> Keep locked when downloading (session only)</label>
+      <label><input type="radio" name="dlLockMode" value="remove"> Permanently remove lock on download (<code>_unlocked.pdf</code>)</label>
+    </div>
+    <p id="modalErr" class="modal-err" hidden></p>
+    <div class="modal-actions">
+      <button id="modalCancel" type="button">Cancel</button>
+      <button id="modalSubmit" class="pri" type="button">Unlock &amp; Open</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileIn" accept="application/pdf,.pdf" hidden>
+<input type="file" id="imgIn" accept="image/*" hidden>
+
+<script>
+(function(){
+  var CDN='https://cdn.jsdelivr.net/npm/',local=true;
+  function load(src,fb){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;
+    s.onerror=function(){if(!fb)return rej(new Error('Could not load '+src+'. Keep the vendor folder next to editor.html, or connect to the internet.'));local=false;load(fb).then(res,rej)};
+    document.head.appendChild(s)})}
+  load('vendor/pdf.min.js',CDN+'pdfjs-dist@3.11.174/build/pdf.min.js')
+  .then(function(){return load('vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')})
+  .then(function(){return load('crypto-helper.js')})
+  .then(function(){window.WORKER_SRC=local?'vendor/pdf.worker.min.js':CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return load('app.js')})
+  .then(function(){return load('editor-view.js')})
+  .catch(function(e){document.getElementById('empty').insertAdjacentHTML('afterbegin','<p style="color:#c81e1e">'+e.message+'</p>')});
+})();
+</script>
+</body>
+</html>

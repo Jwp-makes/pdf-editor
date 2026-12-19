@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio – Split / Extract PDF</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tools.css">
+</head>
+<body class="tool-page">
+<header id="top">
+  <div class="row nav-row">
+    <a href="index.html" class="brand">
+      <h1>Folio</h1>
+      <span class="page-crumb">Split / Extract PDF</span>
+    </a>
+    <nav class="tool-nav" aria-label="Tools">
+      <a href="index.html" class="nav-link">Home</a>
+      <a href="editor.html" class="nav-link">Open &amp; Edit</a>
+      <a href="bg-remover.html" class="nav-link">Remove BG</a>
+      <a href="compress.html" class="nav-link">Compress</a>
+      <a href="merge.html" class="nav-link">Merge</a>
+      <a href="split.html" class="nav-link active" aria-current="page">Split</a>
+      <a href="protect.html" class="nav-link">Lock / Unlock</a>
+    </nav>
+  </div>
+</header>
+
+<main class="workspace">
+  <section id="dropZone" class="drop-card" tabindex="0" role="button" aria-label="Choose a PDF to split or extract pages from">
+    <div class="drop-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M12 2v20" stroke-dasharray="2.5 2.5"/></svg>
+    </div>
+    <h2>Open a PDF to split or extract pages</h2>
+    <p>Pick pages visually from thumbnails or type a page range. Export as a combined PDF, individual PDFs, or high-resolution images in a ZIP archive.</p>
+    <button id="chooseBtn" class="pri" type="button">Choose PDF</button>
+    <p class="drop-hint">Everything runs locally in your browser. Files never leave your device.</p>
+    <p id="loadErr" class="drop-hint" style="color:#c81e1e;" hidden></p>
+  </section>
+
+  <!-- Inline unlock gate if a password-protected PDF is opened -->
+  <section id="lockGate" class="panel lock-card" hidden>
+    <div class="lock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    </div>
+    <h2>This PDF is password-protected</h2>
+    <p>Enter the password to unlock pages for splitting in this session.</p>
+    <div class="pw-field">
+      <input id="gatePw" type="password" placeholder="Enter PDF password" autocomplete="current-password">
+      <button type="button" id="gateToggle" class="pw-toggle" aria-label="Show password">Show</button>
+    </div>
+    <p id="gateErr" class="err-line" hidden></p>
+    <div class="btn-row" style="justify-content:center; margin-top:10px;">
+      <button type="button" id="gateCancelBtn">Choose another PDF</button>
+      <button type="button" id="gateUnlockBtn" class="pri">Unlock &amp; Continue</button>
+    </div>
+  </section>
+
+  <section id="workArea" class="tool-layout" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div class="file-chip">
+          <strong id="pdfName">document.pdf</strong>
+          <span id="pdfMeta">0 pages · 0 KB</span>
+        </div>
+        <div class="btn-row">
+          <button id="changeBtn" type="button">Change PDF</button>
+        </div>
+      </div>
+
+      <div class="split-toolbar">
+        <div class="range-box">
+          <label for="rangeInput">Page range</label>
+          <input id="rangeInput" type="text" placeholder="e.g. 1, 3-5, 8" autocomplete="off">
+          <span id="rangeErr" class="err-line" hidden></span>
+        </div>
+        <div class="btn-row">
+          <button id="selectAllBtn" type="button">Select All</button>
+          <button id="clearBtn" type="button">Clear</button>
+          <button id="burstBtn" type="button">Burst All</button>
+        </div>
+      </div>
+
+      <div id="thumbGrid" class="thumb-grid" aria-label="PDF page thumbnails"></div>
+    </div>
+
+    <aside class="panel ctrl-panel" aria-label="Export settings">
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Selected pages</span>
+          <span id="selCount" class="ctrl-val">0 / 0</span>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Output type</span></div>
+        <div class="seg">
+          <button type="button" data-out="pdf" class="on">As PDF</button>
+          <button type="button" data-out="image">As Images</button>
+        </div>
+      </div>
+
+      <div id="pdfOpts" class="ctrl-group">
+        <div class="ctrl-label"><span>PDF export mode</span></div>
+        <div class="seg">
+          <button type="button" data-pdfmode="single" class="on">Combined PDF</button>
+          <button type="button" data-pdfmode="split">Separate (.zip)</button>
+        </div>
+        <p class="ctrl-note" id="pdfModeNote">Exports selected pages into one file ending in <code>_extracted.pdf</code>.</p>
+      </div>
+
+      <div id="imgOpts" class="ctrl-group" hidden>
+        <div class="ctrl-label"><span>Image format</span></div>
+        <div class="seg seg-3">
+          <button type="button" data-imgfmt="png" class="on">PNG</button>
+          <button type="button" data-imgfmt="jpg">JPG</button>
+          <button type="button" data-imgfmt="jpeg">JPEG</button>
+        </div>
+        <div class="ctrl-label" style="margin-top:8px;"><span>Resolution (DPI)</span></div>
+        <div class="seg seg-3">
+          <button type="button" data-dpi="150" class="on">150 DPI</button>
+          <button type="button" data-dpi="200">200 DPI</button>
+          <button type="button" data-dpi="300">300 DPI</button>
+        </div>
+        <div id="imgQualWrap" hidden style="margin-top:8px;">
+          <div class="ctrl-label">
+            <span>Image quality</span>
+            <span id="imgQualVal" class="ctrl-val">90%</span>
+          </div>
+          <input id="imgQualRange" type="range" min="40" max="100" value="90">
+          <p class="ctrl-note">Lower quality creates smaller image files; 85–92% looks sharp for documents.</p>
+        </div>
+        <p class="ctrl-note">Multiple images are automatically bundled into a single <code>.zip</code> archive.</p>
+      </div>
+
+      <div class="ctrl-group">
+        <label style="color:var(--ink); font-size:12.5px; display:block;">
+          Base filename
+          <input id="outName" type="text" placeholder="document" style="margin-top:6px;">
+        </label>
+        <button id="exportBtn" class="pri full-btn" type="button" disabled style="margin-top:6px;">Select pages to export</button>
+      </div>
+
+      <div id="progressWrap" class="progress-wrap" hidden>
+        <div class="ctrl-label">
+          <span id="progressText">Working…</span>
+          <span id="progressPct" class="ctrl-val">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button id="cancelBtn" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <div id="doneBox" class="mini-done" hidden></div>
+    </aside>
+  </section>
+</main>
+
+<input type="file" id="pdfFileIn" accept="application/pdf,.pdf" hidden>
+
+<script>
+(function(){
+  var CDN='https://cdn.jsdelivr.net/npm/',local=true;
+  function load(src,fb){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;
+    s.onerror=function(){if(!fb)return rej(new Error('Could not load '+src+'. Keep the vendor folder next to split.html, or connect to the internet.'));local=false;load(fb).then(res,rej)};
+    document.head.appendChild(s)})}
+  load('vendor/pdf.min.js',CDN+'pdfjs-dist@3.11.174/build/pdf.min.js')
+  .then(function(){return load('vendor/pdf-lib.min.js',CDN+'pdf-lib@1.17.1/dist/pdf-lib.min.js')})
+  .then(function(){return load('vendor/jszip.min.js',CDN+'jszip@3.10.2/dist/jszip.min.js')})
+  .then(function(){return load('crypto-helper.js')})
+  .then(function(){window.WORKER_SRC=local?'vendor/pdf.worker.min.js':CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return load('split.js')})
+  .catch(function(e){var el=document.getElementById('loadErr');el.textContent=e.message;el.hidden=false;});
+})();
+</script>
+</body>
+</html>

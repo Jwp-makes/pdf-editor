@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio – Lock / Unlock PDF</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tools.css">
+</head>
+<body class="tool-page">
+<header id="top">
+  <div class="row nav-row">
+    <a href="index.html" class="brand">
+      <h1>Folio</h1>
+      <span class="page-crumb">Lock / Unlock PDF</span>
+    </a>
+    <nav class="tool-nav" aria-label="Tools">
+      <a href="index.html" class="nav-link">Home</a>
+      <a href="editor.html" class="nav-link">Open &amp; Edit</a>
+      <a href="bg-remover.html" class="nav-link">Remove BG</a>
+      <a href="compress.html" class="nav-link">Compress</a>
+      <a href="merge.html" class="nav-link">Merge</a>
+      <a href="split.html" class="nav-link">Split</a>
+      <a href="protect.html" class="nav-link active" aria-current="page">Lock / Unlock</a>
+    </nav>
+  </div>
+</header>
+
+<main class="workspace">
+  <section id="dropZone" class="drop-card" tabindex="0" role="button" aria-label="Choose a PDF to lock or unlock">
+    <div class="drop-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.2"/></svg>
+    </div>
+    <h2>Lock or unlock a PDF</h2>
+    <p>Protect any PDF with real <strong>AES-256 (R6)</strong> encryption via WebAssembly, or unlock a password-protected PDF completely in your browser.</p>
+    <button id="chooseBtn" class="pri" type="button">Choose PDF</button>
+    <p class="drop-hint">Powered by qpdf-wasm · Real AES-256 encryption · Nothing leaves your device.</p>
+    <p id="loadErr" class="drop-hint" style="color:#c81e1e;" hidden></p>
+  </section>
+
+  <!-- LOCK PANEL (shown for unencrypted PDFs) -->
+  <section id="lockPanel" class="compress-wrap" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="panel-title">Lock PDF with AES-256</span>
+          <span class="preset-tag tag-rec" style="margin-left:8px;">AES-256 · R6</span>
+        </div>
+        <button id="lockChangeBtn" type="button">Choose another PDF</button>
+      </div>
+      <div class="preview-strip">
+        <div class="pdf-thumb">
+          <canvas id="lockThumb"></canvas>
+        </div>
+        <div class="pdf-meta">
+          <h3 id="lockPdfName">document.pdf</h3>
+          <p id="lockPdfInfo">0 pages · 0 KB · Currently unprotected</p>
+          <p class="ctrl-note" style="margin-top:8px;">Encrypts strings, streams, and metadata with AES-256. No PDF viewer can open the locked file without the user password.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="form-stack">
+        <div>
+          <label class="field-label" for="userPw">User password <span class="req">(required to open)</span></label>
+          <div class="pw-field">
+            <input id="userPw" type="password" placeholder="Enter a strong password" autocomplete="new-password">
+            <button type="button" class="pw-toggle" data-toggle="userPw">Show</button>
+          </div>
+          <div class="strength-wrap" aria-live="polite">
+            <div class="strength-track"><div id="strBar" class="strength-bar"></div></div>
+            <span id="strLabel" class="strength-label">Enter password</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="confirmPw">Confirm user password</label>
+          <div class="pw-field">
+            <input id="confirmPw" type="password" placeholder="Re-enter user password" autocomplete="new-password">
+            <button type="button" class="pw-toggle" data-toggle="confirmPw">Show</button>
+          </div>
+          <p id="matchErr" class="err-line" hidden>Passwords do not match.</p>
+        </div>
+
+        <div>
+          <label class="field-label" for="ownerPw">Owner password <span class="opt">(optional · controls permissions)</span></label>
+          <div class="pw-field">
+            <input id="ownerPw" type="password" placeholder="Leave blank to reuse user password" autocomplete="new-password">
+            <button type="button" class="pw-toggle" data-toggle="ownerPw">Show</button>
+          </div>
+          <p class="ctrl-note" style="margin-top:5px;">Use a separate owner password if you want recipients to open the PDF with limited permissions.</p>
+        </div>
+
+        <div class="perm-box">
+          <div class="ctrl-label" style="margin-bottom:8px;"><span>Document permissions</span></div>
+          <label class="check-row"><input type="checkbox" id="permPrint" checked> Allow printing</label>
+          <label class="check-row"><input type="checkbox" id="permExtract" checked> Allow copying text &amp; images</label>
+          <label class="check-row"><input type="checkbox" id="permModify" checked> Allow editing &amp; annotations</label>
+        </div>
+
+        <div>
+          <label class="field-label" for="lockOutName">Output filename</label>
+          <input id="lockOutName" type="text" class="text-inp" placeholder="document_locked">
+        </div>
+
+        <p id="lockStatus" class="err-line" hidden></p>
+        <button id="encryptBtn" class="pri full-btn" type="button" disabled>Encrypt &amp; Lock PDF (AES-256)</button>
+      </div>
+    </div>
+
+    <div id="lockResult" class="result-card" hidden>
+      <div class="panel-head" style="margin-bottom:0;">
+        <span class="panel-title">PDF locked with AES-256 (R6)</span>
+        <span class="panel-sub" id="lockResultMeta"></span>
+      </div>
+      <p class="ctrl-note" style="margin:0;">Save your password somewhere safe—because encryption is real AES-256, forgotten passwords cannot be recovered.</p>
+      <div class="btn-row">
+        <button id="dlLockedBtn" class="pri" type="button">Download Locked PDF</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- UNLOCK GATE (blocks preview until password verified) -->
+  <section id="unlockGate" class="panel lock-card" hidden>
+    <div class="lock-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    </div>
+    <h2 id="unlockGateTitle">Protected PDF detected</h2>
+    <p>Preview and content access are blocked until you enter the correct password.</p>
+    <div class="pw-field">
+      <input id="unlockPw" type="password" placeholder="Enter PDF password" autocomplete="current-password">
+      <button type="button" class="pw-toggle" data-toggle="unlockPw">Show</button>
+    </div>
+    <p id="unlockErr" class="err-line" hidden></p>
+    <div class="btn-row" style="justify-content:center; margin-top:12px;">
+      <button id="unlockChangeBtn" type="button">Choose another PDF</button>
+      <button id="unlockBtn" class="pri" type="button">Unlock PDF</button>
+    </div>
+  </section>
+
+  <!-- UNLOCKED SESSION PANEL (explicit choice: Keep locked vs Permanently remove lock) -->
+  <section id="unlockedPanel" class="compress-wrap" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="panel-title">Unlocked in memory</span>
+          <span class="preset-tag tag-rec" style="margin-left:8px;">Password verified</span>
+        </div>
+        <button id="unlockedChangeBtn" type="button">Choose another PDF</button>
+      </div>
+      <div class="preview-strip">
+        <div class="pdf-thumb">
+          <canvas id="unlockThumb"></canvas>
+        </div>
+        <div class="pdf-meta">
+          <h3 id="unlockedName">document.pdf</h3>
+          <p id="unlockedInfo">0 pages · 0 KB</p>
+          <p class="ctrl-note" style="margin-top:8px;">Choose whether to keep the original password protection or permanently remove the lock when downloading.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="choice-grid">
+      <div class="choice-card">
+        <div class="preset-head">
+          <strong>Keep locked</strong>
+          <span class="preset-tag">Session only</span>
+        </div>
+        <p>View and inspect the PDF in this session only. Your downloaded file retains its original password protection untouched.</p>
+        <div class="btn-row" style="margin-top:auto;">
+          <button id="previewKeepBtn" type="button">Preview pages</button>
+          <button id="dlKeepLockedBtn" class="pri" type="button">Download Locked Copy</button>
+        </div>
+      </div>
+
+      <div class="choice-card choice-warn">
+        <div class="preset-head">
+          <strong>Permanently remove lock</strong>
+          <span class="preset-tag">Decrypted copy</span>
+        </div>
+        <p>Saves an unprotected copy ending in <code>_unlocked.pdf</code>. Anyone will be able to open it without a password.</p>
+        <input id="unlockOutName" type="text" class="text-inp" aria-label="Unlocked filename" placeholder="document_unlocked" style="margin-bottom:10px;">
+        <button id="dlUnlockedBtn" class="pri full-btn" type="button">Download Unlocked PDF</button>
+      </div>
+    </div>
+
+    <div id="sessionPreview" class="panel" hidden>
+      <div class="panel-head">
+        <span class="panel-title">Session preview</span>
+        <button id="closePreviewBtn" type="button">Hide preview</button>
+      </div>
+      <div id="sessionPages" class="session-pages"></div>
+    </div>
+  </section>
+</main>
+
+<input type="file" id="pdfFileIn" accept="application/pdf,.pdf" hidden>
+
+<script>
+(function(){
+  var CDN='https://cdn.jsdelivr.net/npm/',local=true;
+  function load(src,fb){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;
+    s.onerror=function(){if(!fb)return rej(new Error('Could not load '+src+'. Keep the vendor folder next to protect.html, or connect to the internet.'));local=false;load(fb).then(res,rej)};
+    document.head.appendChild(s)})}
+  load('vendor/pdf.min.js',CDN+'pdfjs-dist@3.11.174/build/pdf.min.js')
+  .then(function(){window.WORKER_SRC=local?'vendor/pdf.worker.min.js':CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return load('crypto-helper.js')})
+  .then(function(){return load('protect.js')})
+  .catch(function(e){var el=document.getElementById('loadErr');el.textContent=e.message;el.hidden=false;});
+})();
+</script>
+</body>
+</html>
