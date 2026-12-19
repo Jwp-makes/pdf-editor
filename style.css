@@ -91,19 +91,53 @@ body:not(.nodoc) #empty { display: none; }
 .ei { position: absolute; pointer-events: auto; cursor: text; border-radius: 2px; outline: 1px dashed rgba(36,104,214,.45); }
 .ei:hover { background: rgba(36,104,214,.15); outline: 1px solid var(--sel); }
 [data-tool=draw] .cap, [data-tool=text] .cap { pointer-events: auto; }
-[data-tool=draw] .cap { cursor: crosshair; } [data-tool=text] .cap { cursor: text; }
+[data-tool=draw] .cap { cursor: crosshair; touch-action: none; } [data-tool=text] .cap { cursor: text; }
 [data-tool=draw] .textLayer, [data-tool=text] .textLayer { user-select: none; }
 @media (max-width: 760px) {
-  .row { gap: 8px; padding: 9px 12px; }
-  .row:first-child { gap: 8px 12px; }
-  #fname { max-width: 150px; }
-  #dl { margin-left: 0; }
-  .props { flex-basis: 100%; padding-top: 3px; }
-  #doc { align-items: flex-start; }
+  #top { position: relative; backdrop-filter: none; }
+  .row { gap: 8px; padding: 8px 12px; }
+  .row:first-child { gap: 5px 8px; }
+  .row:first-child .g { flex-wrap: nowrap; }
+  #fname { flex: 0 1 auto; max-width: min(34vw, 180px); padding-left: 8px; font-size: 12px; }
+  #dl { margin-left: auto; }
+  .row:nth-child(2) { gap: 5px; }
+  .row:nth-child(2) > .g:first-child { flex: 1 1 100%; flex-wrap: nowrap; gap: 5px; width: 100%; overflow-x: auto; padding: 2px 1px 5px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .row:nth-child(2) > .g:first-child .icon-btn { flex: 0 0 52px; width: 52px; min-width: 52px; height: 56px; grid-template-rows: 23px 13px; align-content: center; gap: 3px; padding: 5px 3px; }
+  .row:nth-child(2) > .g:first-child .icon-btn svg { grid-row: 1; width: 20px; height: 20px; }
+  .row:nth-child(2) > .g:first-child .icon-btn::after { content: attr(data-label); position: static; grid-row: 2; transform: none; padding: 0; color: #526170; background: transparent; box-shadow: none; font-size: 10px; line-height: 12px; font-weight: 550; opacity: 1; visibility: visible; white-space: nowrap; transition: none; }
+  .props { flex: 1 1 100%; flex-wrap: nowrap; gap: 8px 10px; min-width: 0; overflow-x: auto; padding: 3px 1px 5px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .props > * { flex: none; }
+  .props label { min-height: 42px; }
+  .props label select, .props input[type=number] { min-height: 40px; }
+  .props button { min-height: 40px; min-width: 40px; }
+  input[type=color] { width: 40px; height: 40px; }
+  #doc { align-items: flex-start; width: 100%; padding: 16px 8px 64px; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  #doc .pw { margin-inline: auto; }
+  .ph button { min-height: 40px; min-width: 40px; padding: 5px; }
+  .ph .page-action { display: grid; grid-template-rows: 21px 12px; align-content: center; gap: 2px; width: 56px; min-width: 56px; height: 44px; padding: 3px; }
+  .ph .page-action svg { grid-row: 1; width: 18px; height: 18px; }
+  .ph .page-action::after { content: attr(data-label); position: static; grid-row: 2; transform: none; padding: 0; color: #526170; background: transparent; box-shadow: none; font-size: 9px; line-height: 11px; font-weight: 550; opacity: 1; visibility: visible; white-space: nowrap; transition: none; }
+  #empty { margin: 7vh auto; }
 }
 @media (max-width: 460px) {
-  #fname { display: none; }
+  h1 { font-size: 20px; }
+  .row:first-child { gap: 4px 6px; padding-inline: 8px; }
+  #fname { max-width: min(29vw, 112px); font-size: 11px; padding-left: 6px; }
+  .row:first-child .g { gap: 2px; }
+  .row:first-child .icon-btn { width: 40px; min-width: 40px; height: 42px; }
+  .pri.icon-btn { width: 42px; min-width: 42px; }
+  .row:nth-child(2) { padding-inline: 8px; }
+  .row:nth-child(2) > .g:first-child .icon-btn { flex-basis: 50px; width: 50px; min-width: 50px; }
+  .props { gap: 6px 8px; }
   #empty { padding: 32px 20px; }
-  .ph { width: 100%; }
-  .props { gap: 7px 9px; }
+  #empty button { min-height: 44px; }
+}
+@media (hover: none) {
+  .icon-btn:hover::after, .icon-btn:focus-visible::after { transition-delay: 0s; }
+  button, select, input[type=number] { touch-action: manipulation; }
+  .rotate-handle { width: 44px; min-width: 44px; height: 44px; min-height: 44px; top: -50px; }
+  .rotate-handle svg { width: 30px; height: 30px; }
+  .h { width: 16px; height: 16px; }
+  .h.nw { left: -8px; top: -8px; }.h.ne { right: -8px; top: -8px; }
+  .h.sw { left: -8px; bottom: -8px; }.h.se { right: -8px; bottom: -8px; }
 }

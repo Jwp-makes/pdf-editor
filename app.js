@@ -8,7 +8,7 @@ const S = { pages: [], objs: [] };                       // undoable state
 const P = { fam: 'Helvetica', size: 14, tcolor: '#111111', b: false, i: false, dcolor: '#e11d48', dw: 3 };
 const FF = { Helvetica: 'Helvetica,Arial,sans-serif', Times: '"Times New Roman",Times,serif', Courier: '"Courier New",Courier,monospace' };
 const imgs = {}, meta = {}, pageEls = new Map();
-let srcBytes = null, scale = 1.25, tool = 'select', sel = null, hist = [], hi = -1, fname = 'document', clipboardObj = null, lastPointer = null;
+let srcBytes = null, scale = 1.25, tool = 'select', sel = null, hist = [], hi = -1, fname = 'document', clipboardObj = null, lastPointer = null, fitToViewport = true;
 
 /* ---------- history ---------- */
 const snap = () => JSON.stringify(S);
@@ -38,6 +38,7 @@ async function openFile(file) {
       meta[id] = { page: pg, vp };
       S.pages.push({ id, src: n, w: vp.width, h: vp.height, rot: vp.rotation });
     }
+    fitToViewport = true; scale = fittedScale(S.pages[0]);
     fname = file.name.replace(/\.pdf$/i, ''); $('#fname').textContent = file.name;
     hist = [snap()]; hi = 0; refresh();
   } catch (err) {
@@ -46,7 +47,10 @@ async function openFile(file) {
 }
 function newBlank() {
   srcBytes = null; resetDoc(); fname = 'Untitled'; $('#fname').textContent = 'Untitled.pdf';
-  S.pages = [{ id: uid(), src: 0, w: 595, h: 842 }]; hist = [snap()]; hi = 0; refresh();
+  S.pages = [{ id: uid(), src: 0, w: 595, h: 842 }]; fitToViewport = true; scale = fittedScale(S.pages[0]); hist = [snap()]; hi = 0; refresh();
+}
+function fittedScale(page) {
+  return innerWidth <= 760 ? Math.max(.5, Math.min(1.25, (innerWidth - 20) / page.w)) : 1.25;
 }
 function resetDoc() {
   S.objs = []; sel = null; clipboardObj = null; pageEls.forEach(e => e.remove()); pageEls.clear();
@@ -72,7 +76,7 @@ function syncPages() {
 function buildPage(p) {
   const el = document.createElement('section');
   el.className = 'pw'; el.dataset.id = p.id; el.style.width = p.w * scale + 'px';
-  el.innerHTML = `<div class="ph"><span class="pn"></span><span><button class="icon-btn page-action" data-a="add" aria-label="Add blank page after" data-tip="Add blank page after"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button><button class="icon-btn page-action" data-a="del" aria-label="Delete page" data-tip="Delete page"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></span></div>
+  el.innerHTML = `<div class="ph"><span class="pn"></span><span><button class="icon-btn page-action" data-a="add" aria-label="Add blank page after" data-tip="Add blank page after" data-label="Add page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button><button class="icon-btn page-action" data-a="del" aria-label="Delete page" data-tip="Delete page" data-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></span></div>
   <div class="page" style="width:${p.w * scale}px;height:${p.h * scale}px">${p.src ? '<canvas></canvas>' : ''}<div class="textLayer"></div><div class="ov"></div><div class="eb"></div><div class="cap"></div></div>`;
   el.querySelector('.ph').onclick = e => { const a = e.target.dataset.a; if (a === 'add') addBlank(p.id); if (a === 'del') delPage(p.id); };
   bindCap(el.querySelector('.cap'), p.id);
@@ -263,10 +267,12 @@ function startEdit(id, k, it, x, y, sz) {
 function bindCap(cap, pid) {
   cap.onmousedown = e => e.preventDefault();               // keep focus on the new text box
   cap.onpointerdown = e => {
+    if (cap.dataset.drawing === 'true') return;
     const r = cap.getBoundingClientRect(), pos = ev => [+((ev.clientX - r.left) / scale).toFixed(1), +((ev.clientY - r.top) / scale).toFixed(1)];
     if (tool === 'text') return addText(pid, ...pos(e));
     if (tool !== 'draw') return;
-    e.preventDefault(); cap.setPointerCapture(e.pointerId);
+    e.preventDefault(); cap.dataset.drawing = 'true';
+    try { cap.setPointerCapture(e.pointerId); } catch (err) { }
     const pg = S.pages.find(p => p.id === pid), pts = [pos(e)];
     const svg = document.createElementNS(NS, 'svg'), pl = document.createElementNS(NS, 'polyline');
     svg.setAttribute('viewBox', `0 0 ${pg.w} ${pg.h}`);
@@ -274,14 +280,29 @@ function bindCap(cap, pid) {
     pl.setAttribute('stroke-linecap', 'round'); pl.setAttribute('stroke-linejoin', 'round');
     svg.append(pl); cap.append(svg);
     const draw = () => pl.setAttribute('points', pts.map(q => q.join(',')).join(' ')); draw();
-    const mv = ev => { pts.push(pos(ev)); draw(); };
-    const up = () => {
-      cap.removeEventListener('pointermove', mv); cap.removeEventListener('pointerup', up); svg.remove();
+    const mv = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      const samples = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
+      samples.forEach(sample => pts.push(pos(sample))); draw();
+    };
+    const cleanup = () => {
+      cap.removeEventListener('pointermove', mv); cap.removeEventListener('pointerup', up);
+      cap.removeEventListener('pointercancel', cancel); cap.removeEventListener('lostpointercapture', cancel);
+      delete cap.dataset.drawing;
+    };
+    const cancel = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      cleanup(); svg.remove();
+    };
+    const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      cleanup(); svg.remove();
       if (pts.length < 2) pts.push([pts[0][0] + .1, pts[0][1]]);
       const o = { id: uid(), type: 'draw', pg: pid, points: pts, color: P.dcolor, width: P.dw };
       S.objs.push(o); sel = o.id; commit();
     };
     cap.addEventListener('pointermove', mv); cap.addEventListener('pointerup', up);
+    cap.addEventListener('pointercancel', cancel); cap.addEventListener('lostpointercapture', cancel);
   };
 }
 
@@ -359,9 +380,19 @@ function renamePdf() {
   if (!name) return alert('Enter a valid PDF name.');
   fname = name; $('#fname').textContent = `${name}.pdf`;
 }
-function setScale(s) {
+function setScale(s, manual = true) {
+  if (manual) fitToViewport = false;
   scale = Math.min(2.5, Math.max(.5, s)); pageEls.forEach(e => { io.unobserve(e); e.remove(); }); pageEls.clear(); refresh();
 }
+let resizeTimer;
+addEventListener('resize', () => {
+  if (!fitToViewport || !S.pages.length) return;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const next = fittedScale(S.pages[0]);
+    if (Math.abs(next - scale) > .01) setScale(next, false);
+  }, 120);
+});
 $('#open').onclick = $('#open2').onclick = () => $('#fileIn').click();
 $('#new').onclick = $('#new2').onclick = newBlank;
 $('#rename').onclick = renamePdf;
