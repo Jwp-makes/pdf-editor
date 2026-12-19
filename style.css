@@ -46,8 +46,12 @@ label select { min-height: 32px; padding: 4px 25px 4px 9px; }
 input[type=color] { width: 32px; height: 30px; padding: 3px; border: 1px solid #d9e1e8; border-radius: 7px; background: #fff; cursor: pointer; }
 input[type=number] { width: 66px; cursor: text; }
 #zl { min-width: 48px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
-body.nodoc #top .row + .row, body.nodoc #undo, body.nodoc #redo, body.nodoc #zout, body.nodoc #zin, body.nodoc #zl, body.nodoc #dl { display: none; }
+body.nodoc #top .row + .row, body.nodoc #undo, body.nodoc #redo, body.nodoc #zout, body.nodoc #zin, body.nodoc #zl, body.nodoc #pageNav, body.nodoc #dl { display: none; }
 body.nodoc #rename { display: none; }
+.page-nav { display: flex; align-items: center; gap: 7px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page-label { font-size: 12px; font-weight: 550; }
+#pageJump { width: 58px; min-width: 58px; min-height: 34px; padding: 5px 6px; text-align: center; font-variant-numeric: tabular-nums; }
+#pageTotal { min-width: 1ch; }
 #empty { color: var(--muted); text-align: center; margin: clamp(52px, 13vh, 140px) auto; width: min(540px, calc(100% - 32px)); padding: 40px 34px 36px; border: 1px solid rgba(255,255,255,.85); border-radius: 20px; background: rgba(255,255,255,.86); box-shadow: var(--shadow); }
 #empty::before { content: ''; display: block; width: 58px; height: 70px; margin: 0 auto 22px; border: 2px solid #9bc9c3; border-radius: 9px; background: linear-gradient(135deg, transparent 0 16px, #eaf5f3 16px), repeating-linear-gradient(to bottom, transparent 0 11px, #d5e8e5 11px 13px); box-shadow: 8px 8px 0 -3px #fff, 8px 8px 0 -1px #c7d9d7; }
 #empty h2 { font-size: clamp(21px, 3vw, 27px); line-height: 1.2; letter-spacing: -.035em; margin: 0 0 10px; color: var(--ink); }
@@ -95,10 +99,12 @@ body:not(.nodoc) #empty { display: none; }
 [data-tool=draw] .cap { cursor: crosshair; touch-action: none; } [data-tool=text] .cap { cursor: text; }
 [data-tool=draw] .textLayer, [data-tool=text] .textLayer { user-select: none; }
 @media (max-width: 760px) {
-  #top { position: relative; backdrop-filter: none; }
+  #top { position: sticky; top: 0; z-index: 50; backdrop-filter: none; }
   .row { gap: 8px; padding: 8px 12px; }
   .row:first-child { gap: 5px 8px; }
   .row:first-child .g { flex-wrap: nowrap; }
+  .page-nav { flex: none; gap: 4px; }
+  #pageJump { width: 54px; min-width: 54px; min-height: 40px; }
   #fname { flex: 0 1 auto; max-width: min(34vw, 180px); padding-left: 8px; font-size: 12px; }
   #dl { margin-left: auto; }
   .row:nth-child(2) { gap: 5px; }
@@ -126,6 +132,7 @@ body:not(.nodoc) #empty { display: none; }
   #fname { max-width: min(29vw, 112px); font-size: 11px; padding-left: 6px; }
   .row:first-child .g { gap: 2px; }
   .row:first-child .icon-btn { width: 40px; min-width: 40px; height: 42px; }
+  .page-label { font-size: 11px; }
   .pri.icon-btn { width: 42px; min-width: 42px; }
   .row:nth-child(2) { padding-inline: 8px; }
   .row:nth-child(2) > .g:first-child .icon-btn { flex-basis: 50px; width: 50px; min-width: 50px; }

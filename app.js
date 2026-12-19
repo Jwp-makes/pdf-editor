@@ -72,6 +72,7 @@ function syncPages() {
     el.querySelector('.pn').textContent = 'Page ' + (i + 1) + ' of ' + S.pages.length;
   });
   document.body.classList.toggle('nodoc', !S.pages.length);
+  updatePageNav();
 }
 function buildPage(p) {
   const el = document.createElement('section');
@@ -114,6 +115,32 @@ function currentPage() {
   for (const [id, el] of pageEls) { const r = el.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - mid); if (d < bd) { bd = d; best = id; } }
   return best;
 }
+function updatePageNav() {
+  const input = $('#pageJump'), total = $('#pageTotal');
+  total.textContent = S.pages.length;
+  input.max = Math.max(1, S.pages.length);
+  if (!S.pages.length) { input.value = 1; return; }
+  if (document.activeElement === input) return;
+  const idx = S.pages.findIndex(p => p.id === currentPage());
+  input.value = Math.max(1, idx + 1);
+}
+function goToPage() {
+  if (!S.pages.length) return;
+  const input = $('#pageJump'), n = Math.max(1, Math.min(S.pages.length, parseInt(input.value, 10) || 1));
+  input.value = n;
+  const page = pageEls.get(S.pages[n - 1].id);
+  if (page) {
+    const top = $('#top'), sticky = getComputedStyle(top).position === 'sticky';
+    page.style.scrollMarginTop = `${sticky ? top.getBoundingClientRect().height + 12 : 12}px`;
+    page.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+let pageNavFrame = false;
+addEventListener('scroll', () => {
+  if (pageNavFrame) return;
+  pageNavFrame = true;
+  requestAnimationFrame(() => { pageNavFrame = false; updatePageNav(); });
+}, { passive: true });
 
 /* ---------- objects: render ---------- */
 function renderObjs() {
@@ -405,6 +432,11 @@ addEventListener('resize', () => {
 $('#open').onclick = $('#open2').onclick = () => $('#fileIn').click();
 $('#new').onclick = $('#new2').onclick = newBlank;
 $('#rename').onclick = renamePdf;
+$('#pageJump').addEventListener('change', goToPage);
+$('#pageJump').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); goToPage(); }
+});
+$('#pageJump').addEventListener('blur', updatePageNav);
 $('#fileIn').onchange = e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 $('#img').onclick = () => $('#imgIn').click();
 $('#imgIn').onchange = e => { if (e.target.files[0]) addImage(e.target.files[0]); e.target.value = ''; };

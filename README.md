@@ -40,7 +40,7 @@ vendor/      pdf.js, its worker, and pdf-lib
 - **Edit text**: click existing text and change it. The replacement uses a matching standard font (sans, serif or mono, bold or italic where detected) at the same size and position; the old text is covered with a white box.
 - **Copy**: select an added object and press Ctrl/Cmd+C, then Ctrl/Cmd+V to duplicate it.
 - **Draw**: freehand pen with colour and width. Switch back to Select to select or delete a stroke.
-- **Pages**: "Add blank page" appends one at the end; each page also has "Add blank page after" and "Delete page".
+- **Pages**: use the page counter to jump to a page; "Add blank page" appends one at the end; each page also has "Add blank page after" and "Delete page".
 - **Undo / redo**: Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, or the buttons. Covers every change, including page deletion.
 - **Delete** a selected item with the Delete key or button. Deleting an edited-text box restores the original text.
 - **Rename / download**: rename the PDF from the filename control; Download PDF uses that name.
