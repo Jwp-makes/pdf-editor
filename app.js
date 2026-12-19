@@ -5,10 +5,10 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = window.WORKER_SRC || 'vendor/pdf.worker
 const $ = s => document.querySelector(s), uid = () => Math.random().toString(36).slice(2, 9);
 const NS = 'http://www.w3.org/2000/svg';
 const S = { pages: [], objs: [] };                       // undoable state
-const P = { fam: 'Helvetica', size: 14, tcolor: '#111111', b: false, i: false, dcolor: '#e11d48', dw: 3, hcolor: '#ffe14d' };
+const P = { fam: 'Helvetica', size: 14, tcolor: '#111111', b: false, i: false, dcolor: '#e11d48', dw: 3 };
 const FF = { Helvetica: 'Helvetica,Arial,sans-serif', Times: '"Times New Roman",Times,serif', Courier: '"Courier New",Courier,monospace' };
 const imgs = {}, meta = {}, pageEls = new Map();
-let srcBytes = null, scale = 1.25, tool = 'select', sel = null, hist = [], hi = -1, fname = 'document';
+let srcBytes = null, scale = 1.25, tool = 'select', sel = null, hist = [], hi = -1, fname = 'document', clipboardObj = null, lastPointer = null;
 
 /* ---------- history ---------- */
 const snap = () => JSON.stringify(S);
@@ -45,11 +45,11 @@ async function openFile(file) {
   }
 }
 function newBlank() {
-  srcBytes = null; resetDoc(); fname = 'blank'; $('#fname').textContent = 'Untitled.pdf';
+  srcBytes = null; resetDoc(); fname = 'Untitled'; $('#fname').textContent = 'Untitled.pdf';
   S.pages = [{ id: uid(), src: 0, w: 595, h: 842 }]; hist = [snap()]; hi = 0; refresh();
 }
 function resetDoc() {
-  S.objs = []; sel = null; pageEls.forEach(e => e.remove()); pageEls.clear();
+  S.objs = []; sel = null; clipboardObj = null; pageEls.forEach(e => e.remove()); pageEls.clear();
   for (const k in meta) delete meta[k];
 }
 
@@ -119,9 +119,19 @@ function renderObjs() {
     const os = S.objs.filter(o => o.pg === id), svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${pg.w} ${pg.h}`);
     svg.innerHTML = os.map(o =>
-      o.type === 'hl' ? `<rect data-id="${o.id}" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="${o.color}" fill-opacity=".45" style="mix-blend-mode:multiply"/>` :
       o.type === 'draw' ? `<polyline data-id="${o.id}" points="${o.points.map(q => q.join(',')).join(' ')}" fill="none" stroke="${o.color}" stroke-width="${o.width}" stroke-linecap="round" stroke-linejoin="round"/>` : '').join('');
-    svg.onpointerdown = e => { const sid = e.target.dataset && e.target.dataset.id; if (sid) { e.stopPropagation(); select(sid); } };
+    svg.onpointerdown = e => {
+      const hit = e.target.closest && e.target.closest('[data-id]'), sid = hit && hit.dataset.id;
+      if (!sid) return;
+      e.preventDefault(); e.stopPropagation(); select(sid);
+      const o = S.objs.find(q => q.id === sid);
+      if (!o || o.type !== 'draw') return;
+      const start = o.points.map(p => p.slice());
+      drag(e, (dx, dy) => {
+        o.points = start.map(([x, y]) => [x + dx, y + dy]);
+        hit.setAttribute('points', o.points.map(p => p.join(',')).join(' '));
+      }, commit);
+    };
     ov.append(svg);
     os.filter(o => o.type === 'text' || o.type === 'image').forEach(o => ov.append(objEl(o)));
   }
@@ -135,6 +145,8 @@ function objEl(o) {
   const d = document.createElement('div'); d.className = 'ob ' + o.type; d.dataset.id = o.id; place(o, d);
   if (o.type === 'image') {
     d.innerHTML = `<img src="${imgs[o.key].url}" alt=""><button class="rotate-handle" type="button" data-rotate="1" aria-label="Rotate image 90 degrees" title="Rotate image 90°"><svg viewBox="0 0 48 48"><path d="M17 39A18 18 0 1 1 39 24M30 15 39 24 48 16"/></svg></button>` + ['nw', 'ne', 'sw', 'se'].map(c => `<i class="h ${c}" data-c="${c}"></i>`).join('');
+    d.style.setProperty('--object-rotation', `${o.rotation || 0}deg`);
+    d.style.setProperty('--counter-rotation', `${-(o.rotation || 0)}deg`);
     d.style.transform = `rotate(${o.rotation || 0}deg)`;
   } else {
     d.textContent = o.text;
@@ -147,7 +159,7 @@ function objEl(o) {
   d.onpointerdown = e => {
     if (d.isContentEditable) return;
     e.stopPropagation(); select(o.id);
-    if (e.target.closest('[data-rotate]')) { e.preventDefault(); rotateSel(); return; }
+    if (e.target.closest('[data-rotate]')) { startRotate(e, o, d); return; }
     if (e.target.dataset.c) return startResize(e, o, d);
     const x0 = o.x, y0 = o.y;
     drag(e, (dx, dy) => { o.x = x0 + dx; o.y = y0 + dy; place(o, d); }, commit);
@@ -167,6 +179,28 @@ function startResize(e, o, d) {
     const nw = Math.max(20, c.includes('e') ? w + dx : w - dx), nh = nw / r;
     o.w = nw; o.h = nh; o.x = c.includes('w') ? x + w - nw : x; o.y = c.includes('n') ? y + h - nh : y; place(o, d);
   }, commit);
+}
+function startRotate(e, o, d) {
+  e.preventDefault(); e.stopPropagation();
+  const box = d.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  const angle = ev => Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI;
+  const startRotation = o.rotation || 0; let previous = angle(e), accumulated = 0, moved = false;
+  const mv = ev => {
+    const current = angle(ev), delta = ((current - previous + 540) % 360) - 180;
+    accumulated += delta; previous = current;
+    if (Math.abs(accumulated) > 3) moved = true;
+    if (moved) {
+      o.rotation = ((startRotation + accumulated) % 360 + 360) % 360;
+      d.style.setProperty('--object-rotation', `${o.rotation}deg`);
+      d.style.setProperty('--counter-rotation', `${-o.rotation}deg`);
+      d.style.transform = `rotate(${o.rotation}deg)`;
+    }
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    if (moved) commit(); else { o.rotation = (startRotation + 90) % 360; commit(); }
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 function select(id) { sel = id; markSel(); updUI(); }
 function markSel() {
@@ -211,12 +245,14 @@ function editBoxes(id, el) {
 function startEdit(id, k, it, x, y, sz) {
   const key = id + ':' + k, m = meta[id]; let o = S.objs.find(q => q.key === key);
   if (!o) {
-    const st = m.tc.styles[it.fontName] || {}; let fn = '';
-    try { fn = m.page.commonObjs.get(it.fontName).name || ''; } catch (e) { }
+    const st = m.tc.styles[it.fontName] || {}; let fo = {}, fn = '';
+    try { fo = m.page.commonObjs.get(it.fontName) || {}; fn = fo.name || fo.loadedName || ''; } catch (e) { }
+    const face = `${fn} ${it.fontName} ${st.fontFamily || ''}`;
     o = {
       id: uid(), type: 'text', pg: id, key, x, y, text: it.str, orig: it.str, size: +sz.toFixed(1), color: '#000000', bg: '#ffffff', cw: it.width, ch: sz * 1.25,
-      fam: /mono|courier/i.test(fn) || st.fontFamily === 'monospace' ? 'Courier' : (/times|georgia|garamond|palatino|roman|minion/i.test(fn) || st.fontFamily === 'serif') ? 'Times' : 'Helvetica',
-      b: /bold|black|heavy/i.test(fn), i: /italic|oblique/i.test(fn), _fresh: true
+      fam: /mono|courier/i.test(face) || st.fontFamily === 'monospace' ? 'Courier' : (/times|georgia|garamond|palatino|roman|minion/i.test(face) || st.fontFamily === 'serif') ? 'Times' : 'Helvetica',
+      b: !!(fo.bold || fo.black || fo.isBold) || /bold|black|heavy|demi|semibold/i.test(face),
+      i: !!(fo.italic || fo.isItalic || fo.italicAngle) || /italic|oblique/i.test(face), _fresh: true
     };
     S.objs.push(o); renderObjs();
   }
@@ -248,33 +284,6 @@ function bindCap(cap, pid) {
     cap.addEventListener('pointermove', mv); cap.addEventListener('pointerup', up);
   };
 }
-
-/* ---------- highlight: turn a text selection into highlight boxes ---------- */
-document.addEventListener('mouseup', () => {
-  if (tool !== 'hl') return;
-  setTimeout(() => {
-    const s = getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return;
-    const anchor = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
-    const focus = s.focusNode && (s.focusNode.nodeType === 1 ? s.focusNode : s.focusNode.parentElement);
-    if (!(anchor && anchor.closest('.textLayer')) && !(focus && focus.closest('.textLayer'))) return;
-    const out = [];
-    for (let k = 0; k < s.rangeCount; k++) {
-      const rng = s.getRangeAt(k);
-      document.querySelectorAll('.textLayer span').forEach(sp => {
-        const tn = sp.firstChild; if (!tn || tn.nodeType !== 3 || !rng.intersectsNode(sp)) return;
-        const r2 = document.createRange(); r2.selectNodeContents(tn);
-        if (tn === rng.startContainer) r2.setStart(tn, rng.startOffset);
-        if (tn === rng.endContainer) r2.setEnd(tn, rng.endOffset);
-        const pw = sp.closest('.pw'), pr = pw.querySelector('.page').getBoundingClientRect();
-        for (const b of r2.getClientRects()) {
-          if (b.width < 1 || b.height < 1) continue;
-          out.push({ id: uid(), type: 'hl', pg: pw.dataset.id, x: (b.left - pr.left) / scale, y: (b.top - pr.top) / scale, w: b.width / scale, h: b.height / scale, color: P.hcolor });
-        }
-      });
-    }
-    s.removeAllRanges(); if (out.length) { S.objs.push(...out); commit(); }
-  }, 0);
-});
 
 /* ---------- images ---------- */
 async function addImage(file) {
@@ -309,23 +318,53 @@ function updUI() {
     $('#bold').classList.toggle('on', o.b); $('#ital').classList.toggle('on', o.i);
   } else { $('#bold').classList.toggle('on', P.b); $('#ital').classList.toggle('on', P.i); }
   if (o && o.type === 'draw') { $('#dcolor').value = o.color; $('#dw').value = o.width; }
-  if (o && o.type === 'hl') $('#hcolor').value = o.color;
 }
-const MAP = { text: { fam: 'fam', size: 'size', tcolor: 'color', b: 'b', i: 'i' }, draw: { dcolor: 'color', dw: 'width' }, hl: { hcolor: 'color' } };
+const MAP = { text: { fam: 'fam', size: 'size', tcolor: 'color', b: 'b', i: 'i' }, draw: { dcolor: 'color', dw: 'width' } };
 function setProp(k, v) {
   P[k] = v; const o = S.objs.find(x => x.id === sel);
   if (o && MAP[o.type] && MAP[o.type][k]) { o[MAP[o.type][k]] = v; commit(); } else updUI();
 }
 function delSel() { if (!sel) return; S.objs = S.objs.filter(o => o.id !== sel); sel = null; commit(); }
-function rotateSel() {
-  const o = S.objs.find(x => x.id === sel && x.type === 'image'); if (!o) return;
-  o.rotation = ((o.rotation || 0) + 90) % 360; commit();
+function copySel() {
+  const o = S.objs.find(x => x.id === sel); if (o) clipboardObj = JSON.parse(JSON.stringify(o));
+}
+function pasteCopy() {
+  if (!clipboardObj) return;
+  const o = JSON.parse(JSON.stringify(clipboardObj)); o.id = uid();
+  const target = lastPointer && pagePointAt(lastPointer.x, lastPointer.y);
+  if (target) {
+    o.pg = target.pg;
+    if (o.type === 'draw') {
+      const xs = o.points.map(p => p[0]), ys = o.points.map(p => p[1]);
+      const dx = target.x - (Math.min(...xs) + Math.max(...xs)) / 2;
+      const dy = target.y - (Math.min(...ys) + Math.max(...ys)) / 2;
+      o.points = o.points.map(([x, y]) => [x + dx, y + dy]);
+    } else if (o.type === 'image') { o.x = target.x - o.w / 2; o.y = target.y - o.h / 2; }
+    else { o.x = target.x; o.y = target.y; }
+  } else if (o.type === 'draw') o.points = o.points.map(([x, y]) => [x + 18, y + 18]);
+  else { o.x += 18; o.y += 18; }
+  S.objs.push(o); sel = o.id; commit();
+}
+function pagePointAt(clientX, clientY) {
+  for (const [id, el] of pageEls) {
+    const page = el.querySelector('.page'), r = page.getBoundingClientRect();
+    if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom)
+      return { pg: id, x: (clientX - r.left) / scale, y: (clientY - r.top) / scale };
+  }
+  return null;
+}
+function renamePdf() {
+  const value = prompt('Name for downloaded PDF', fname); if (value === null) return;
+  const name = value.trim().replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '').slice(0, 120);
+  if (!name) return alert('Enter a valid PDF name.');
+  fname = name; $('#fname').textContent = `${name}.pdf`;
 }
 function setScale(s) {
   scale = Math.min(2.5, Math.max(.5, s)); pageEls.forEach(e => { io.unobserve(e); e.remove(); }); pageEls.clear(); refresh();
 }
 $('#open').onclick = $('#open2').onclick = () => $('#fileIn').click();
 $('#new').onclick = $('#new2').onclick = newBlank;
+$('#rename').onclick = renamePdf;
 $('#fileIn').onchange = e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 $('#img').onclick = () => $('#imgIn').click();
 $('#imgIn').onchange = e => { if (e.target.files[0]) addImage(e.target.files[0]); e.target.value = ''; };
@@ -341,21 +380,24 @@ $('#ital').onclick = () => setProp('i', !(S.objs.find(x => x.id === sel && x.typ
 $('#tcolor').onchange = e => setProp('tcolor', e.target.value);
 $('#dcolor').onchange = e => setProp('dcolor', e.target.value);
 $('#dw').onchange = e => setProp('dw', +e.target.value);
-$('#hcolor').onchange = e => setProp('hcolor', e.target.value);
 $('#doc').addEventListener('pointerdown', e => { if (!e.target.closest('.ob') && !(e.target.dataset && e.target.dataset.id)) { sel = null; markSel(); updUI(); } });
 addEventListener('keydown', e => {
   const a = document.activeElement, typing = a && (a.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(a.tagName));
-  if ((e.ctrlKey || e.metaKey) && !typing && /^[zy]$/i.test(e.key)) { e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? redo() : undo(); }
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'c' && sel && getSelection().isCollapsed) { copySel(); if (clipboardObj) e.preventDefault(); }
+  else if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'v' && clipboardObj) { e.preventDefault(); pasteCopy(); }
+  else if ((e.ctrlKey || e.metaKey) && !typing && /^[zy]$/i.test(e.key)) { e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? redo() : undo(); }
   else if (!typing && sel && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delSel(); }
   else if (e.key === 'Escape' && !typing) { sel = null; markSel(); updUI(); setTool('select'); }
 });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /pdf$/i.test(f.type + f.name)) openFile(f); });
+addEventListener('pointermove', e => { lastPointer = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerdown', e => { lastPointer = { x: e.clientX, y: e.clientY }; });
 addEventListener('beforeunload', e => { if (hi > 0) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- export ---------- */
 async function exportPdf() {
-  const { PDFDocument, StandardFonts, rgb, LineCapStyle, BlendMode, degrees } = PDFLib;
+  const { PDFDocument, StandardFonts, rgb, LineCapStyle, degrees } = PDFLib;
   const btn = $('#dl'); btn.disabled = true; btn.setAttribute('aria-label', 'Saving PDF'); btn.dataset.tip = 'Saving PDF…';
   try {
     const out = await PDFDocument.create(), src = srcBytes ? await PDFDocument.load(srcBytes, { ignoreEncryption: true }) : null;
@@ -371,10 +413,7 @@ async function exportPdf() {
       if (p.rot) { skipped++; continue; }
       const m = meta[p.id], conv = (x, y) => p.src && m ? m.vp.convertToPdfPoint(x, y) : [x, p.h - y];
       for (const o of os) {
-        if (o.type === 'hl') {
-          const [a, b] = conv(o.x, o.y + o.h);
-          page.drawRectangle({ x: a, y: b, width: o.w, height: o.h, color: col(o.color), opacity: .7, blendMode: BlendMode.Multiply });
-        } else if (o.type === 'draw') {
+        if (o.type === 'draw') {
           for (let k = 1; k < o.points.length; k++) {
             const [x1, y1] = conv(...o.points[k - 1]), [x2, y2] = conv(...o.points[k]);
             page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: o.width, color: col(o.color), lineCap: LineCapStyle.Round });
@@ -403,7 +442,7 @@ async function exportPdf() {
       }
     }
     const blob = new Blob([await out.save()], { type: 'application/pdf' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = fname + '-edited.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    a.href = URL.createObjectURL(blob); a.download = fname + '.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     if (skipped) alert(skipped + ' rotated page(s) were saved without your edits (rotated pages are not supported yet).');
   } catch (err) { alert('Could not save the PDF.\n\n' + err.message); }
   btn.disabled = false; btn.setAttribute('aria-label', 'Download PDF'); btn.dataset.tip = 'Download PDF';

@@ -35,19 +35,19 @@ vendor/      pdf.js, its worker, and pdf-lib
 ## Features
 
 - **Open / new**: open a PDF (button or drag and drop) or start a blank one.
-- **Add image**: PNG, JPG, GIF, WebP or SVG. Drag to move; drag a corner handle to resize (keeps proportions); rotate a selected image in 90° steps.
+- **Add image**: PNG, JPG, GIF, WebP or SVG. Drag to move; drag a corner handle to resize (keeps proportions); drag the rotate control for free rotation or click it for 90° steps.
 - **Add text**: click a page and type. Choose font (Helvetica, Times, Courier), size, bold, italic and colour. Double-click text to edit it again.
 - **Edit text**: click existing text and change it. The replacement uses a matching standard font (sans, serif or mono, bold or italic where detected) at the same size and position; the old text is covered with a white box.
-- **Copy text**: in Select mode, select existing text and press Ctrl/Cmd+C.
-- **Draw**: freehand pen with colour and width.
+- **Copy**: select an added object and press Ctrl/Cmd+C, then Ctrl/Cmd+V to duplicate it.
+- **Draw**: freehand pen with colour and width. Switch back to Select to select or delete a stroke.
 - **Pages**: "Add blank page" appends one at the end; each page also has "Add blank page after" and "Delete page".
 - **Undo / redo**: Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, or the buttons. Covers every change, including page deletion.
 - **Delete** a selected item with the Delete key or button. Deleting an edited-text box restores the original text.
-- **Download PDF** saves the result as `<name>-edited.pdf`.
+- **Rename / download**: rename the PDF from the filename control; Download PDF uses that name.
 
 ## Known limitations
 
-- **Text editing is an overlay**, not true in-place editing. The original font file cannot be reused, so the new text uses the closest standard font. Colour of original text is assumed black, and the cover box is white, so text on coloured backgrounds will show a white patch. Text is edited run by run (a run is usually a line or phrase).
+- **Text editing is an overlay**, not true in-place editing. The original font file cannot be reused, so the replacement uses the closest standard font and detected weight/style. Colour of original text is assumed black, and the cover box is white, so text on coloured backgrounds will show a white patch. Text is edited run by run (a run is usually a line or phrase).
 - Standard fonts only cover Latin characters; anything else is saved as `?`.
 - **Rotated pages** (pages whose /Rotate is not 0) are saved without your edits, and you are warned.
 - Scanned PDFs (images of text) have no text to select or edit; use draw, text and image tools on them instead.
