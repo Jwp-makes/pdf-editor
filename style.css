@@ -69,7 +69,8 @@ body:not(.nodoc) #empty { display: none; }
 .ov, .eb, .cap { pointer-events: none; }
 .ov svg, .cap svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .ov svg * { pointer-events: visiblePainted; }
-.ov svg polyline[data-id] { pointer-events: stroke; cursor: pointer; }
+.ov svg polyline[data-id] { pointer-events: stroke; cursor: grab; touch-action: none; }
+.ov svg polyline[data-id]:active { cursor: grabbing; }
 .s-sel { filter: drop-shadow(0 0 2px var(--sel)) drop-shadow(0 0 2px var(--sel)); }
 .ob { position: absolute; pointer-events: auto; touch-action: none; cursor: move; user-select: none; line-height: 1.2; white-space: pre; padding: 0; }
 .ob.text { min-width: 1ch; min-height: 1.2em; }

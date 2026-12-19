@@ -122,18 +122,22 @@ function renderObjs() {
     ov.innerHTML = '';
     const os = S.objs.filter(o => o.pg === id), svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${pg.w} ${pg.h}`);
-    svg.innerHTML = os.map(o =>
-      o.type === 'draw' ? `<polyline data-id="${o.id}" points="${o.points.map(q => q.join(',')).join(' ')}" fill="none" stroke="${o.color}" stroke-width="${o.width}" stroke-linecap="round" stroke-linejoin="round"/>` : '').join('');
+    svg.innerHTML = os.map(o => {
+      if (o.type !== 'draw') return '';
+      const pts = o.points.map(q => q.join(',')).join(' '), hitWidth = Math.max(18, o.width + 12);
+      return `<polyline class="draw-hit" data-id="${o.id}" points="${pts}" fill="none" stroke="transparent" stroke-width="${hitWidth}" stroke-linecap="round" stroke-linejoin="round"/><polyline class="draw-line" data-id="${o.id}" points="${pts}" fill="none" stroke="${o.color}" stroke-width="${o.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }).join('');
     svg.onpointerdown = e => {
       const hit = e.target.closest && e.target.closest('[data-id]'), sid = hit && hit.dataset.id;
       if (!sid) return;
       e.preventDefault(); e.stopPropagation(); select(sid);
       const o = S.objs.find(q => q.id === sid);
       if (!o || o.type !== 'draw') return;
-      const start = o.points.map(p => p.slice());
+      const start = o.points.map(p => p.slice()), paths = svg.querySelectorAll(`[data-id="${sid}"]`);
       drag(e, (dx, dy) => {
         o.points = start.map(([x, y]) => [x + dx, y + dy]);
-        hit.setAttribute('points', o.points.map(p => p.join(',')).join(' '));
+        const points = o.points.map(p => p.join(',')).join(' ');
+        paths.forEach(path => path.setAttribute('points', points));
       }, commit);
     };
     ov.append(svg);
@@ -171,10 +175,15 @@ function objEl(o) {
   return d;
 }
 function drag(e, move, done) {
+  e.preventDefault();
+  const captureTarget = e.currentTarget;
+  try { if (captureTarget && captureTarget.setPointerCapture) captureTarget.setPointerCapture(e.pointerId); } catch (err) { }
   const sx = e.clientX, sy = e.clientY; let moved = false;
-  const mv = ev => { const dx = (ev.clientX - sx) / scale, dy = (ev.clientY - sy) / scale; if (Math.abs(dx) + Math.abs(dy) > .5) moved = true; move(dx, dy); };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (moved) done(); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  const mv = ev => { if (ev.pointerId !== e.pointerId) return; const dx = (ev.clientX - sx) / scale, dy = (ev.clientY - sy) / scale; if (Math.abs(dx) + Math.abs(dy) > .5) moved = true; move(dx, dy); };
+  const cleanup = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
+  const cancel = ev => { if (ev.pointerId !== e.pointerId) return; cleanup(); if (moved) done(); };
+  const up = ev => { if (ev.pointerId !== e.pointerId) return; cleanup(); if (moved) done(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
 }
 function startResize(e, o, d) {
   e.preventDefault();
