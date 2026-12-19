@@ -151,7 +151,7 @@ function renderObjs() {
     svg.setAttribute('viewBox', `0 0 ${pg.w} ${pg.h}`);
     svg.innerHTML = os.map(o => {
       if (o.type !== 'draw') return '';
-      const pts = o.points.map(q => q.join(',')).join(' '), hitWidth = Math.max(18, o.width + 12);
+      const pts = o.points.map(q => q.join(',')).join(' '), hitWidth = Math.max(18, o.width + 12, 36 / scale);
       return `<polyline class="draw-hit" data-id="${o.id}" points="${pts}" fill="none" stroke="transparent" stroke-width="${hitWidth}" stroke-linecap="round" stroke-linejoin="round"/><polyline class="draw-line" data-id="${o.id}" points="${pts}" fill="none" stroke="${o.color}" stroke-width="${o.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }).join('');
     svg.onpointerdown = e => {
@@ -205,8 +205,14 @@ function drag(e, move, done) {
   e.preventDefault();
   const captureTarget = e.currentTarget;
   try { if (captureTarget && captureTarget.setPointerCapture) captureTarget.setPointerCapture(e.pointerId); } catch (err) { }
-  const sx = e.clientX, sy = e.clientY; let moved = false;
-  const mv = ev => { if (ev.pointerId !== e.pointerId) return; const dx = (ev.clientX - sx) / scale, dy = (ev.clientY - sy) / scale; if (Math.abs(dx) + Math.abs(dy) > .5) moved = true; move(dx, dy); };
+  const pageEl = e.target.closest && e.target.closest('.page');
+  const pageBox = pageEl && pageEl.getBoundingClientRect();
+  const pageWrap = pageEl && pageEl.closest('.pw');
+  const pageInfo = pageWrap && S.pages.find(p => p.id === pageWrap.dataset.id);
+  const unitX = pageBox && pageInfo ? pageBox.width / pageInfo.w : scale;
+  const unitY = pageBox && pageInfo ? pageBox.height / pageInfo.h : scale;
+  const x0 = e.clientX, y0 = e.clientY; let moved = false;
+  const mv = ev => { if (ev.pointerId !== e.pointerId) return; const dx = (ev.clientX - x0) / unitX, dy = (ev.clientY - y0) / unitY; if (Math.abs(dx) + Math.abs(dy) > .5) moved = true; move(dx, dy); };
   const cleanup = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
   const cancel = ev => { if (ev.pointerId !== e.pointerId) return; cleanup(); if (moved) done(); };
   const up = ev => { if (ev.pointerId !== e.pointerId) return; cleanup(); if (moved) done(); };
