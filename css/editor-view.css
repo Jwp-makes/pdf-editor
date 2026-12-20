@@ -22,9 +22,8 @@ body.nodoc .doc-only, body.nodoc .mode-switch, body.nodoc .lock-pill { display: 
 body.mode-view .edit-row, body.mode-view .edit-only { display: none !important; }
 body.mode-edit .view-only { display: none !important; }
 body.mode-view .ph-edit { display: none; }
-body.mode-edit .ph-view { display: none; }
 body.mode-view .ob, body.mode-view .ei, body.mode-view .cap { pointer-events: none !important; }
-.ph-view { display: inline-flex; align-items: center; gap: 2px; }
+.ph-rotate { display: inline-flex; align-items: center; gap: 2px; }
 .ph-edit { display: inline-flex; align-items: center; gap: 2px; }
 
 /* Shell + collapsible thumbnail sidebar */

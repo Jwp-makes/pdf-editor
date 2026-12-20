@@ -65,7 +65,7 @@ async function openFile(file) {
 }
 function newBlank() {
   srcBytes = null; sessionLockPw = null; resetDoc(); fname = 'Untitled'; $('#fname').textContent = 'Untitled.pdf';
-  S.pages = [{ id: uid(), src: 0, w: 595, h: 842, vrot: 0 }]; fitToViewport = true; scale = fittedScale(S.pages[0]); hist = [snap()]; hi = 0; refresh();
+  S.pages = [{ id: uid(), src: 0, w: 595, h: 842, baseW: 595, baseH: 842, vrot: 0 }]; fitToViewport = true; scale = fittedScale(S.pages[0]); hist = [snap()]; hi = 0; refresh();
   dispatchEvent(new CustomEvent('folio:docloaded', { detail: { locked: false, name: 'Untitled.pdf' } }));
 }
 function fittedScale(page) {
@@ -98,7 +98,7 @@ function syncPages() {
 function buildPage(p) {
   const el = document.createElement('section');
   el.className = 'pw'; el.dataset.id = p.id; el.style.width = p.w * scale + 'px';
-  el.innerHTML = `<div class="ph"><span class="pn"></span><span class="ph-edit"><button class="icon-btn page-action" data-a="add" aria-label="Add blank page after" data-tip="Add blank page after" data-label="Add page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button><button class="icon-btn page-action" data-a="del" aria-label="Delete page" data-tip="Delete page" data-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></span><span class="ph-view"><button class="icon-btn page-action" data-a="rot-ccw" aria-label="Rotate 90° left" data-tip="Rotate 90° left" data-label="Left"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button class="icon-btn page-action" data-a="rot-cw" aria-label="Rotate 90° right" data-tip="Rotate 90° right" data-label="Right"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="icon-btn page-action" data-a="rot-180" aria-label="Rotate 180°" data-tip="Flip 180°" data-label="180°"><svg viewBox="0 0 24 24"><path d="M7 10V5m0 0-3 3m3-3 3 3M17 14v5m0 0-3-3m3 3 3-3"/></svg></button><button class="icon-btn page-action" data-a="rot-reset" aria-label="Reset rotation" data-tip="Reset to 0°" data-label="0°" hidden><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button></span></div>
+  el.innerHTML = `<div class="ph"><span class="pn"></span><span class="ph-edit"><button class="icon-btn page-action" data-a="add" aria-label="Add blank page after" data-tip="Add blank page after" data-label="Add page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button><button class="icon-btn page-action" data-a="del" aria-label="Delete page" data-tip="Delete page" data-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></span><span class="ph-rotate"><button class="icon-btn page-action" data-a="rot-ccw" aria-label="Rotate 90° left" data-tip="Rotate 90° left" data-label="Left"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button class="icon-btn page-action" data-a="rot-cw" aria-label="Rotate 90° right" data-tip="Rotate 90° right" data-label="Right"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="icon-btn page-action" data-a="rot-180" aria-label="Rotate 180°" data-tip="Rotate 180°" data-label="180°"><svg viewBox="0 0 24 24"><path d="M7 10V5m0 0-3 3m3-3 3 3M17 14v5m0 0-3-3m3 3 3-3"/></svg></button><button class="icon-btn page-action" data-a="rot-reset" aria-label="Reset rotation" data-tip="Reset rotation" data-label="Reset" hidden><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button></span></div>
   <div class="page" style="width:${p.w * scale}px;height:${p.h * scale}px">${p.src ? '<canvas></canvas>' : ''}<div class="textLayer"></div><div class="ov"></div><div class="eb"></div><div class="cap"></div></div>`;
   el.querySelector('.ph').onclick = e => {
     const btn = e.target.closest('button'); if (!btn) return;
@@ -137,7 +137,9 @@ function rotatePageBy(id, deg, absolute = false) {
     const vp = m.page.getViewport({ scale: 1, rotation: totalRot });
     pg.w = vp.width; pg.h = vp.height; m.vp = vp;
   } else {
-    if (!absolute && (Math.abs(deg) === 90 || Math.abs(deg) === 270)) { const tmp = pg.w; pg.w = pg.h; pg.h = tmp; }
+    const oddQuarterTurn = Math.abs(pg.vrot % 180) === 90;
+    if (oddQuarterTurn) { pg.w = pg.baseH || pg.h; pg.h = pg.baseW || pg.w; }
+    else { pg.w = pg.baseW || pg.w; pg.h = pg.baseH || pg.h; }
   }
   const old = pageEls.get(id);
   if (old) { io.unobserve(old); old.remove(); pageEls.delete(id); }
@@ -148,7 +150,7 @@ function rotatePageBy(id, deg, absolute = false) {
 function addBlank(afterId) {
   if (!S.pages.length) return;
   const ref = S.pages.find(p => p.id === afterId) || S.pages[S.pages.length - 1];
-  const np = { id: uid(), src: 0, w: ref.w, h: ref.h };
+  const np = { id: uid(), src: 0, w: ref.w, h: ref.h, baseW: ref.w, baseH: ref.h, vrot: 0 };
   const i = afterId ? S.pages.findIndex(p => p.id === afterId) + 1 : S.pages.length;
   S.pages.splice(i, 0, np); commit();
   pageEls.get(np.id).scrollIntoView({ behavior: 'smooth', block: 'center' });
