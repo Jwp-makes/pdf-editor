@@ -200,8 +200,8 @@ function renderObjs() {
     svg.setAttribute('viewBox', `0 0 ${pg.w} ${pg.h}`);
     svg.innerHTML = os.map(o => {
       if (o.type !== 'draw') return '';
-      const pts = o.points.map(q => q.join(',')).join(' '), hitWidth = Math.max(18, o.width + 12, 36 / scale);
-      return `<polyline class="draw-hit" data-id="${o.id}" points="${pts}" fill="none" stroke="transparent" stroke-width="${hitWidth}" stroke-linecap="round" stroke-linejoin="round"/><polyline class="draw-line" data-id="${o.id}" points="${pts}" fill="none" stroke="${o.color}" stroke-width="${o.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const pts = o.points.map(q => q.join(',')).join(' '), hitWidth = Math.max(18, o.width + 12, 44 / scale);
+      return `<g data-id="${o.id}"><polyline class="draw-hit" points="${pts}" fill="none" stroke="transparent" stroke-width="${hitWidth}" stroke-linecap="round" stroke-linejoin="round"/><polyline class="draw-line" points="${pts}" fill="none" stroke="${o.color}" stroke-width="${o.width}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
     }).join('');
     svg.onpointerdown = e => {
       const hit = e.target.closest && e.target.closest('[data-id]'), sid = hit && hit.dataset.id;
@@ -209,12 +209,14 @@ function renderObjs() {
       e.preventDefault(); e.stopPropagation(); select(sid);
       const o = S.objs.find(q => q.id === sid);
       if (!o || o.type !== 'draw') return;
-      const start = o.points.map(p => p.slice()), paths = svg.querySelectorAll(`[data-id="${sid}"]`);
+      let dxNow = 0, dyNow = 0;
       drag(e, (dx, dy) => {
-        o.points = start.map(([x, y]) => [x + dx, y + dy]);
-        const points = o.points.map(p => p.join(',')).join(' ');
-        paths.forEach(path => path.setAttribute('points', points));
-      }, commit);
+        dxNow = dx; dyNow = dy;
+        hit.setAttribute('transform', `translate(${dx} ${dy})`);
+      }, () => {
+        if (Math.abs(dxNow) + Math.abs(dyNow) > .5) o.points = o.points.map(([x, y]) => [x + dxNow, y + dyNow]);
+        commit();
+      });
     };
     ov.append(svg);
     os.filter(o => o.type === 'text' || o.type === 'image').forEach(o => ov.append(objEl(o)));
@@ -398,22 +400,41 @@ function bindCap(cap, pid) {
 }
 
 /* ---------- images ---------- */
-async function addImage(file) {
-  if (!S.pages.length) return;
+async function loadImageAsset(file) {
   const url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(file); });
   const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }).catch(() => null);
-  if (!im) return alert('That image could not be read.');
+  if (!im) throw new Error('That image could not be read.');
   let u = url, kind = /jpe?g/.test(file.type) ? 'jpg' : 'png';
   if (!/image\/(png|jpe?g)$/.test(file.type)) {            // gif/webp/svg/… → png
     const c = document.createElement('canvas'); c.width = im.naturalWidth || 400; c.height = im.naturalHeight || 300;
     c.getContext('2d').drawImage(im, 0, 0); u = c.toDataURL('image/png'); kind = 'png';
   }
-  const key = uid(); imgs[key] = { url: u, kind };
+  return { url: u, kind, width: im.naturalWidth || 400, height: im.naturalHeight || 300 };
+}
+async function addImage(file) {
+  if (!S.pages.length) return;
+  let asset;
+  try { asset = await loadImageAsset(file); } catch (err) { return alert(err.message); }
+  const { url, kind, width: naturalWidth, height: naturalHeight } = asset;
+  const key = uid(); imgs[key] = { url, kind };
   const pid = currentPage(), pg = S.pages.find(p => p.id === pid), el = pageEls.get(pid).getBoundingClientRect();
-  const w = Math.min(220, pg.w * .5), h = w * (im.naturalHeight || 1) / (im.naturalWidth || 1);
+  const w = Math.min(220, pg.w * .5), h = w * naturalHeight / naturalWidth;
   const y = Math.min(Math.max(20, (innerHeight * .3 - el.top) / scale), Math.max(20, pg.h - h - 20));
   const o = { id: uid(), type: 'image', pg: pid, key, x: (pg.w - w) / 2, y, w, h, rotation: 0 };
   S.objs.push(o); sel = o.id; setTool('select'); commit();
+}
+async function addImagePage(file) {
+  let asset;
+  try { asset = await loadImageAsset(file); } catch (err) { return alert(err.message); }
+  const { url, kind, width: naturalWidth, height: naturalHeight } = asset;
+  const fit = Math.min(595 / naturalWidth, 842 / naturalHeight);
+  const w = naturalWidth * fit, h = naturalHeight * fit;
+  const page = { id: uid(), src: 0, w, h, baseW: w, baseH: h, vrot: 0 };
+  const key = uid(); imgs[key] = { url, kind };
+  S.pages.push(page);
+  const o = { id: uid(), type: 'image', pg: page.id, key, x: 0, y: 0, w, h, rotation: 0 };
+  S.objs.push(o); sel = o.id; setTool('select'); commit();
+  requestAnimationFrame(() => pageEls.get(page.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
 }
 
 /* ---------- toolbar / UI ---------- */
@@ -495,6 +516,8 @@ $('#pageJump').addEventListener('blur', updatePageNav);
 $('#fileIn').onchange = e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 $('#img').onclick = () => $('#imgIn').click();
 $('#imgIn').onchange = e => { if (e.target.files[0]) addImage(e.target.files[0]); e.target.value = ''; };
+$('#imgPage').onclick = () => $('#imgPageIn').click();
+$('#imgPageIn').onchange = e => { if (e.target.files[0]) addImagePage(e.target.files[0]); e.target.value = ''; };
 $('#blank').onclick = () => addBlank(null);
 $('#del').onclick = delSel; $('#undo').onclick = undo; $('#redo').onclick = redo;
 $('#zin').onclick = () => setScale(scale + .25); $('#zout').onclick = () => setScale(scale - .25);

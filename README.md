@@ -36,6 +36,7 @@ vendor/      pdf.js, its worker, and pdf-lib
 
 - **Open / new**: open a PDF (button or drag and drop) or start a blank one.
 - **Add image**: PNG, JPG, GIF, WebP or SVG. Drag to move; drag a corner handle to resize (keeps proportions); drag the rotate control for free rotation or click it for 90° steps.
+- **Add image page**: insert a chosen image as a new full-page PDF page.
 - **Add text**: click a page and type. Choose font (Helvetica, Times, Courier), size, bold, italic and colour. Double-click text to edit it again.
 - **Edit text**: click existing text and change it. The replacement uses a matching standard font (sans, serif or mono, bold or italic where detected) at the same size and position; the old text is covered with a white box.
 - **Copy**: select an added object and press Ctrl/Cmd+C, then Ctrl/Cmd+V to duplicate it.

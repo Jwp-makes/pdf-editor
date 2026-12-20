@@ -44,6 +44,7 @@
       <button data-t="text" class="icon-btn" aria-label="Add text" data-tip="Add text" data-label="Text"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2M12 4v16m-4 0h8"/></svg></button>
       <button data-t="draw" class="icon-btn" aria-label="Draw" data-tip="Freehand draw · switch to Select to move or delete" data-label="Draw"><svg viewBox="0 0 24 24"><path d="M4 17c4-8 6 5 10-3s5-5 6-7M3 21h18"/></svg></button>
       <button id="img" class="icon-btn" aria-label="Add image" data-tip="Add image" data-label="Image"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button>
+      <button id="imgPage" class="icon-btn" aria-label="Add image as a new page" data-tip="Add image as a full PDF page" data-label="Image page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5"/><rect x="8.5" y="12" width="8" height="6" rx=".8"/><circle cx="11" cy="14" r=".8"/><path d="m9 17 2.5-2 2 1.5 1.5-1"/></svg></button>
       <button id="blank" class="icon-btn" aria-label="Add blank page" data-tip="Add blank page" data-label="Page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button>
       <button id="del" class="icon-btn" aria-label="Delete selected" data-tip="Delete selected · Backspace" data-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button>
     </div>
@@ -99,6 +100,7 @@
 
 <input type="file" id="fileIn" accept="application/pdf,.pdf" hidden>
 <input type="file" id="imgIn" accept="image/*" hidden>
+<input type="file" id="imgPageIn" accept="image/*" hidden>
 
 <script>
 (function(){
