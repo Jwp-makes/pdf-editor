@@ -43,9 +43,14 @@ async function loadPdfBytes(bytes, fileName, lockPw = null) {
   hist = [snap()]; hi = 0; refresh();
   dispatchEvent(new CustomEvent('folio:docloaded', { detail: { locked: !!lockPw, name: fileName } }));
 }
+const notify = (msg, kind = 'info', ms = 3200) => {
+  if (typeof window.FolioToast === 'function') window.FolioToast(msg, kind, ms);
+  else alert(msg);
+};
 async function openFile(file) {
+  let bytes = null;
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    bytes = new Uint8Array(await file.arrayBuffer());
     if (window.FolioQpdf) {
       const isLocked = await window.FolioQpdf.checkLocked(bytes);
       if (isLocked && typeof window.FolioPromptUnlock === 'function') {
@@ -55,12 +60,11 @@ async function openFile(file) {
     }
     await loadPdfBytes(bytes, file.name, null);
   } catch (err) {
-    if (err && err.name === 'PasswordException' && typeof window.FolioPromptUnlock === 'function') {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+    if (err && err.name === 'PasswordException' && bytes && typeof window.FolioPromptUnlock === 'function') {
       window.FolioPromptUnlock(bytes, file.name || 'document.pdf');
       return;
     }
-    alert('This file could not be opened. It may be damaged or password-protected.\n\n' + err.message);
+    notify('Could not open file. It may be damaged or password-protected.', 'err', 4200);
   }
 }
 function newBlank() {
@@ -156,8 +160,9 @@ function addBlank(afterId) {
   pageEls.get(np.id).scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function delPage(id) {
-  if (S.pages.length < 2) return alert('A PDF needs at least one page.');
+  if (S.pages.length < 2) return notify('A PDF needs at least one page.', 'warn');
   S.pages = S.pages.filter(p => p.id !== id); S.objs = S.objs.filter(o => o.pg !== id); commit();
+  notify('Page deleted. Press Ctrl+Z to undo.', 'info');
 }
 function currentPage() {
   const mid = innerHeight / 2; let best = S.pages[0].id, bd = 1e9;
@@ -166,12 +171,19 @@ function currentPage() {
 }
 function updatePageNav() {
   const input = $('#pageJump'), total = $('#pageTotal');
+  const prevBtn = $('#prevPageBtn'), nextBtn = $('#nextPageBtn');
   total.textContent = S.pages.length;
   input.max = Math.max(1, S.pages.length);
-  if (!S.pages.length) { input.value = 1; return; }
-  if (document.activeElement === input) return;
-  const idx = S.pages.findIndex(p => p.id === currentPage());
-  input.value = Math.max(1, idx + 1);
+  if (!S.pages.length) {
+    input.value = 1;
+    if (prevBtn) prevBtn.disabled = true;
+    if (nextBtn) nextBtn.disabled = true;
+    return;
+  }
+  const idx = Math.max(0, S.pages.findIndex(p => p.id === currentPage()));
+  if (document.activeElement !== input) input.value = idx + 1;
+  if (prevBtn) prevBtn.disabled = idx <= 0;
+  if (nextBtn) nextBtn.disabled = idx >= S.pages.length - 1;
 }
 function goToPage() {
   if (!S.pages.length) return;
@@ -279,10 +291,13 @@ function startResize(e, o, d) {
 }
 function startRotate(e, o, d) {
   e.preventDefault(); e.stopPropagation();
+  const handle = e.target.closest && e.target.closest('[data-rotate]');
+  try { if (handle && handle.setPointerCapture) handle.setPointerCapture(e.pointerId); } catch (_) { }
   const box = d.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
   const angle = ev => Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI;
   const startRotation = o.rotation || 0; let previous = angle(e), accumulated = 0, moved = false;
   const mv = ev => {
+    if (ev.pointerId !== e.pointerId) return;
     const current = angle(ev), delta = ((current - previous + 540) % 360) - 180;
     accumulated += delta; previous = current;
     if (Math.abs(accumulated) > 3) moved = true;
@@ -293,11 +308,26 @@ function startRotate(e, o, d) {
       d.style.transform = `rotate(${o.rotation}deg)`;
     }
   };
-  const up = () => {
-    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+  const cleanup = () => {
+    removeEventListener('pointermove', mv);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', cancel);
+    if (handle) handle.removeEventListener('lostpointercapture', cancel);
+  };
+  const cancel = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    cleanup();
+    if (moved) commit();
+  };
+  const up = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    cleanup();
     if (moved) commit(); else { o.rotation = (startRotation + 90) % 360; commit(); }
   };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  addEventListener('pointermove', mv);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', cancel);
+  if (handle) handle.addEventListener('lostpointercapture', cancel);
 }
 function select(id) { sel = id; markSel(); updUI(); }
 function markSel() {
@@ -411,21 +441,24 @@ async function loadImageAsset(file) {
   }
   return { url: u, kind, width: im.naturalWidth || 400, height: im.naturalHeight || 300 };
 }
-async function addImage(file) {
+function insertImageDataUrl(url, kind, naturalWidth, naturalHeight, preferredWidth = 180) {
   if (!S.pages.length) return;
-  let asset;
-  try { asset = await loadImageAsset(file); } catch (err) { return alert(err.message); }
-  const { url, kind, width: naturalWidth, height: naturalHeight } = asset;
-  const key = uid(); imgs[key] = { url, kind };
+  const key = uid(); imgs[key] = { url, kind: kind || 'png' };
   const pid = currentPage(), pg = S.pages.find(p => p.id === pid), el = pageEls.get(pid).getBoundingClientRect();
-  const w = Math.min(220, pg.w * .5), h = w * naturalHeight / naturalWidth;
-  const y = Math.min(Math.max(20, (innerHeight * .3 - el.top) / scale), Math.max(20, pg.h - h - 20));
+  const w = Math.min(preferredWidth, pg.w * .5), h = w * naturalHeight / naturalWidth;
+  const y = Math.min(Math.max(20, (innerHeight * .32 - el.top) / scale), Math.max(20, pg.h - h - 20));
   const o = { id: uid(), type: 'image', pg: pid, key, x: (pg.w - w) / 2, y, w, h, rotation: 0 };
   S.objs.push(o); sel = o.id; setTool('select'); commit();
 }
+async function addImage(file) {
+  if (!S.pages.length) return;
+  let asset;
+  try { asset = await loadImageAsset(file); } catch (err) { return notify(err.message, 'err'); }
+  insertImageDataUrl(asset.url, asset.kind, asset.width, asset.height, 220);
+}
 async function addImagePage(file) {
   let asset;
-  try { asset = await loadImageAsset(file); } catch (err) { return alert(err.message); }
+  try { asset = await loadImageAsset(file); } catch (err) { return notify(err.message, 'err'); }
   const { url, kind, width: naturalWidth, height: naturalHeight } = asset;
   const fit = Math.min(595 / naturalWidth, 842 / naturalHeight);
   const w = naturalWidth * fit, h = naturalHeight * fit;
@@ -435,6 +468,7 @@ async function addImagePage(file) {
   const o = { id: uid(), type: 'image', pg: page.id, key, x: 0, y: 0, w, h, rotation: 0 };
   S.objs.push(o); sel = o.id; setTool('select'); commit();
   requestAnimationFrame(() => pageEls.get(page.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  notify('Image added as a new page.', 'ok');
 }
 
 /* ---------- toolbar / UI ---------- */
@@ -486,11 +520,20 @@ function pagePointAt(clientX, clientY) {
   }
   return null;
 }
-function renamePdf() {
-  const value = prompt('Name for downloaded PDF', fname); if (value === null) return;
-  const name = value.trim().replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '').slice(0, 120);
-  if (!name) return alert('Enter a valid PDF name.');
+function applyRename(value) {
+  const name = (value || '').trim().replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '').slice(0, 120);
+  if (!name) { notify('Enter a valid PDF name.', 'warn'); return false; }
   fname = name; $('#fname').textContent = `${name}.pdf`;
+  notify(`Renamed to ${name}.pdf`, 'ok', 2200);
+  return true;
+}
+function renamePdf() {
+  if (typeof window.FolioOpenRename === 'function') {
+    window.FolioOpenRename(fname, applyRename);
+    return;
+  }
+  const value = prompt('Name for downloaded PDF', fname); if (value === null) return;
+  applyRename(value);
 }
 function setScale(s, manual = true) {
   if (manual) fitToViewport = false;
@@ -513,6 +556,16 @@ $('#pageJump').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); goToPage(); }
 });
 $('#pageJump').addEventListener('blur', updatePageNav);
+if ($('#prevPageBtn')) $('#prevPageBtn').addEventListener('click', () => {
+  if (!S.pages.length) return;
+  const idx = Math.max(0, S.pages.findIndex(p => p.id === currentPage()));
+  if (idx > 0) { $('#pageJump').value = idx; goToPage(); }
+});
+if ($('#nextPageBtn')) $('#nextPageBtn').addEventListener('click', () => {
+  if (!S.pages.length) return;
+  const idx = Math.max(0, S.pages.findIndex(p => p.id === currentPage()));
+  if (idx < S.pages.length - 1) { $('#pageJump').value = idx + 2; goToPage(); }
+});
 $('#fileIn').onchange = e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 $('#img').onclick = () => $('#imgIn').click();
 $('#imgIn').onchange = e => { if (e.target.files[0]) addImage(e.target.files[0]); e.target.value = ''; };
@@ -533,14 +586,51 @@ $('#dw').onchange = e => setProp('dw', +e.target.value);
 $('#doc').addEventListener('pointerdown', e => { if (!e.target.closest('.ob') && !(e.target.dataset && e.target.dataset.id)) { sel = null; markSel(); updUI(); } });
 addEventListener('keydown', e => {
   const a = document.activeElement, typing = a && (a.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(a.tagName));
-  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'c' && sel && getSelection().isCollapsed) { copySel(); if (clipboardObj) e.preventDefault(); }
-  else if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'v' && clipboardObj) { e.preventDefault(); pasteCopy(); }
-  else if ((e.ctrlKey || e.metaKey) && !typing && /^[zy]$/i.test(e.key)) { e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? redo() : undo(); }
+  const inModal = !!document.querySelector('.modal-backdrop:not([hidden])');
+  if (inModal) return;
+  const isView = document.body.classList.contains('mode-view');
+  const mod = e.ctrlKey || e.metaKey;
+
+  if (mod && !typing && (e.key === '=' || e.key === '+') && S.pages.length) { e.preventDefault(); setScale(scale + .25); return; }
+  if (mod && !typing && e.key === '-' && S.pages.length) { e.preventDefault(); setScale(scale - .25); return; }
+  if (mod && !typing && e.key === '0' && S.pages.length) { e.preventDefault(); setScale(1.25); return; }
+  if (!typing && !mod && (e.key === '[' || e.key === ']') && S.pages.length) {
+    const idx = Math.max(0, S.pages.findIndex(p => p.id === currentPage()));
+    const next = e.key === '[' ? idx - 1 : idx + 1;
+    if (next >= 0 && next < S.pages.length) { e.preventDefault(); $('#pageJump').value = next + 1; goToPage(); }
+    return;
+  }
+
+  if (isView) return;
+  if (mod && !typing && e.key.toLowerCase() === 'c' && sel && getSelection().isCollapsed) { copySel(); if (clipboardObj) { e.preventDefault(); notify('Copied selection.', 'info', 1400); } }
+  else if (mod && !typing && e.key.toLowerCase() === 'v' && clipboardObj) { e.preventDefault(); pasteCopy(); }
+  else if (mod && !typing && /^[zy]$/i.test(e.key)) { e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? redo() : undo(); }
   else if (!typing && sel && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delSel(); }
   else if (e.key === 'Escape' && !typing) { sel = null; markSel(); updUI(); setTool('select'); }
 });
+let dragDepth = 0;
+const dropOverlay = $('#dropOverlay');
+addEventListener('dragenter', e => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+  dragDepth++;
+  if (dropOverlay) dropOverlay.classList.add('show');
+});
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /pdf$/i.test(f.type + f.name)) openFile(f); });
+addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth && dropOverlay) dropOverlay.classList.remove('show');
+});
+addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0;
+  if (dropOverlay) dropOverlay.classList.remove('show');
+  const f = e.dataTransfer.files[0];
+  if (f && /pdf$/i.test(f.type + f.name)) openFile(f);
+  else if (f && /^image\//i.test(f.type) && S.pages.length) {
+    addImage(f);
+    notify('Image placed on current page.', 'ok', 2000);
+  }
+});
 addEventListener('pointermove', e => { lastPointer = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerdown', e => { lastPointer = { x: e.clientX, y: e.clientY }; });
 addEventListener('beforeunload', e => { if (hi > 0) { e.preventDefault(); e.returnValue = ''; } });
@@ -607,8 +697,9 @@ async function exportPdf() {
     }
     const blob = new Blob([outBytes], { type: 'application/pdf' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = fname + suffix + '.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    if (skipped) alert(skipped + ' rotated page(s) were saved without your edits (rotated pages are not supported yet).');
-  } catch (err) { alert('Could not save the PDF.\n\n' + err.message); }
+    if (skipped) notify(`${skipped} rotated page(s) were saved without your edits.`, 'warn', 4500);
+    else notify(`Saved ${fname}${suffix}.pdf`, 'ok', 2600);
+  } catch (err) { notify('Could not save the PDF: ' + err.message, 'err', 4500); }
   btn.disabled = false; btn.setAttribute('aria-label', 'Download PDF'); btn.dataset.tip = 'Download PDF';
 }
 updUI();
@@ -623,6 +714,7 @@ window.FolioEditor = {
   getPageObj: id => meta[id]?.page || null,
   loadUnlockedBytes: (bytes, name, lockPw) => loadPdfBytes(bytes, name, lockPw),
   rotatePage: (id, deg, abs) => rotatePageBy(id, deg, abs),
+  insertImageDataUrl: (url, kind, w, h, prefW) => insertImageDataUrl(url, kind, w, h, prefW),
   fitWidth: () => {
     if (!S.pages.length) return;
     const p = S.pages.find(x => x.id === currentPage()) || S.pages[0];

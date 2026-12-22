@@ -112,6 +112,7 @@
     for (const [n, el] of cardEls) {
       const isOn = selected.has(n);
       el.classList.toggle('selected', isOn);
+      el.setAttribute('aria-checked', isOn ? 'true' : 'false');
       const cb = el.querySelector('input[type=checkbox]');
       if (cb) cb.checked = isOn;
     }

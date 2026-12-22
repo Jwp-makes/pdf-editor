@@ -34,16 +34,19 @@ vendor/      pdf.js, its worker, and pdf-lib
 
 ## Features
 
-- **Open / new**: open a PDF (button or drag and drop) or start a blank one.
-- **Add image**: PNG, JPG, GIF, WebP or SVG. Drag to move; drag a corner handle to resize (keeps proportions); drag the rotate control for free rotation or click it for 90° steps.
+- **Open / new**: open a PDF (button or drag and drop with full-window overlay) or start a blank one.
+- **Dark mode & Night reading**: toggle light/dark UI theme across every Folio tool (persisted in `localStorage` and respecting OS preference), plus a **Night page filter** in View Mode for comfortable reading without modifying exported PDFs.
+- **Signature pad**: draw or type your signature (Script, Classic, or Modern styles with ink color options), save up to 6 signatures locally for quick reuse, and drop them anywhere on a page as transparent PNGs with full drag, resize, rotate, undo/redo, and export support.
+- **Add image**: PNG, JPG, GIF, WebP or SVG (button or drag and drop onto an open PDF). Drag to move; drag a corner handle to resize (keeps proportions); drag the rotate control for free rotation or click it for 90° steps.
 - **Add image page**: insert a chosen image as a new full-page PDF page.
 - **Add text**: click a page and type. Choose font (Helvetica, Times, Courier), size, bold, italic and colour. Double-click text to edit it again.
 - **Edit text**: click existing text and change it. The replacement uses a matching standard font (sans, serif or mono, bold or italic where detected) at the same size and position; the old text is covered with a white box.
 - **Copy**: select an added object and press Ctrl/Cmd+C, then Ctrl/Cmd+V to duplicate it.
 - **Draw**: freehand pen with colour and width. Switch back to Select to select or delete a stroke.
-- **Pages**: use the page counter to jump to a page; rotate each page 90° left or right, 180°, or reset rotation in View mode; "Add blank page" appends one at the end; each page also has "Add blank page after" and "Delete page" in Edit mode.
+- **Pages**: use the prev/next arrows, page counter, or `[` / `]` keys to navigate; rotate each page 90° left or right, 180°, or reset rotation; "Add blank page" appends one at the end; each page also has "Add blank page after" and "Delete page" in Edit mode.
 - **Undo / redo**: Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, or the buttons. Covers every change, including page deletion.
 - **Delete** a selected item with the Delete key or button. Deleting an edited-text box restores the original text.
+- **Shortcuts & toasts**: press `?` (or click the keyboard icon) for the shortcuts sheet; non-blocking toast notifications and a custom rename modal replace browser popups.
 - **Rename / download**: rename the PDF from the filename control; Download PDF uses that name.
 
 ## Known limitations

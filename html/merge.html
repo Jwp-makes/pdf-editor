@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Folio – Merge PDF</title>
+<script>(function(){try{var t=localStorage.getItem('folio-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
 <link rel="stylesheet" href="../css/style.css">
 <link rel="stylesheet" href="../css/tools.css">
+<link rel="stylesheet" href="../css/theme.css">
 </head>
 <body class="tool-page">
 <header id="top">
@@ -22,6 +24,10 @@
       <a href="merge.html" class="nav-link active" aria-current="page">Merge</a>
       <a href="split.html" class="nav-link">Split</a>
       <a href="protect.html" class="nav-link">Lock / Unlock</a>
+      <button class="theme-toggle icon-btn tip-right" type="button" aria-label="Switch to dark mode" aria-pressed="false" style="margin-left:6px;">
+        <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.93 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.93 7.07 1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
     </nav>
   </div>
 </header>
@@ -102,6 +108,7 @@
 
 <input type="file" id="pdfFileIn" accept="application/pdf,.pdf" multiple hidden>
 
+<script src="../js/theme.js"></script>
 <script>
 (function(){
   var CDN='https://cdn.jsdelivr.net/npm/';

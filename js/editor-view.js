@@ -201,4 +201,82 @@
     if (e.key === 'Enter') { e.preventDefault(); submitModalUnlock(); }
     if (e.key === 'Escape') { pendingBytes = null; unlockModal.hidden = true; }
   });
+
+  /* ---------- Dynamic sticky header height for sidebar ---------- */
+  const topHeader = $('#top');
+  const syncHeaderHeight = () => {
+    if (!topHeader) return;
+    document.documentElement.style.setProperty('--header-h', `${Math.ceil(topHeader.getBoundingClientRect().height)}px`);
+  };
+  if (topHeader) {
+    if (window.ResizeObserver) new ResizeObserver(syncHeaderHeight).observe(topHeader);
+    addEventListener('resize', syncHeaderHeight);
+    modeViewBtn.addEventListener('click', () => requestAnimationFrame(syncHeaderHeight));
+    modeEditBtn.addEventListener('click', () => requestAnimationFrame(syncHeaderHeight));
+    syncHeaderHeight();
+  }
+
+  /* ---------- Night PDF reading filter (view only, never alters export) ---------- */
+  const nightPdfBtn = $('#nightPdfBtn');
+  if (nightPdfBtn) {
+    const NIGHT_KEY = 'folio-night-pdf';
+    const applyNight = on => {
+      document.body.classList.toggle('night-pdf', on);
+      nightPdfBtn.classList.toggle('on', on);
+      nightPdfBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    let savedNight = false;
+    try { savedNight = localStorage.getItem(NIGHT_KEY) === '1'; } catch (_) { }
+    applyNight(savedNight);
+    nightPdfBtn.addEventListener('click', () => {
+      const next = !document.body.classList.contains('night-pdf');
+      applyNight(next);
+      try { localStorage.setItem(NIGHT_KEY, next ? '1' : '0'); } catch (_) { }
+      if (window.FolioToast) window.FolioToast(next ? 'Night page filter enabled (export unaffected).' : 'Night page filter off.', 'info', 2000);
+    });
+  }
+
+  /* ---------- Custom Rename PDF modal ---------- */
+  const renameModal = $('#renameModal');
+  const renameInput = $('#renameInput');
+  let renameCb = null;
+  if (renameModal && renameInput) {
+    const closeRename = () => { renameModal.hidden = true; renameCb = null; };
+    const submitRename = () => {
+      if (!renameCb) return closeRename();
+      if (renameCb(renameInput.value)) closeRename();
+      else renameInput.focus();
+    };
+    window.FolioOpenRename = (currentName, cb) => {
+      renameCb = cb;
+      renameInput.value = currentName || '';
+      renameModal.hidden = false;
+      setTimeout(() => { renameInput.focus(); renameInput.select(); }, 30);
+    };
+    $('#renameCancelBtn').addEventListener('click', closeRename);
+    $('#renameSaveBtn').addEventListener('click', submitRename);
+    renameModal.addEventListener('click', e => { if (e.target === renameModal) closeRename(); });
+    renameInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); submitRename(); }
+      if (e.key === 'Escape') { e.preventDefault(); closeRename(); }
+    });
+  }
+
+  /* ---------- Keyboard shortcuts modal ---------- */
+  const shortcutsBtn = $('#shortcutsBtn');
+  const shortcutsModal = $('#shortcutsModal');
+  if (shortcutsBtn && shortcutsModal) {
+    const closeKbd = () => { shortcutsModal.hidden = true; };
+    shortcutsBtn.addEventListener('click', () => { shortcutsModal.hidden = false; });
+    $('#shortcutsCloseBtn').addEventListener('click', closeKbd);
+    shortcutsModal.addEventListener('click', e => { if (e.target === shortcutsModal) closeKbd(); });
+    addEventListener('keydown', e => {
+      const a = document.activeElement, typing = a && (a.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(a.tagName));
+      if (e.key === 'Escape' && !shortcutsModal.hidden) { closeKbd(); return; }
+      if (!typing && !e.ctrlKey && !e.metaKey && e.key === '?') {
+        e.preventDefault();
+        shortcutsModal.hidden = !shortcutsModal.hidden;
+      }
+    });
+  }
 })();

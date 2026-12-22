@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Folio – Open &amp; Edit PDF</title>
+<script>(function(){try{var t=localStorage.getItem('folio-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
 <link rel="stylesheet" href="../css/style.css">
 <link rel="stylesheet" href="../css/editor-view.css">
+<link rel="stylesheet" href="../css/theme.css">
 </head>
 <body data-tool="select" class="nodoc mode-view">
 <header id="top">
@@ -25,17 +27,29 @@
 
     <button id="thumbsToggle" class="icon-btn doc-only" type="button" aria-label="Toggle thumbnails" data-tip="Thumbnails sidebar" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="16" rx="1"/><rect x="12" y="4" width="9" height="16" rx="1"/></svg></button>
 
-    <div class="g"><button id="zout" class="icon-btn" aria-label="Zoom out" data-tip="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M7.5 10.8h6.6"/></svg></button><span id="zl">125%</span><button id="zin" class="icon-btn" aria-label="Zoom in" data-tip="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M7.5 10.8h6.6m-3.3-3.3v6.6"/></svg></button></div>
+    <div class="g"><button id="zout" class="icon-btn" aria-label="Zoom out" data-tip="Zoom out · Ctrl+-"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M7.5 10.8h6.6"/></svg></button><span id="zl">125%</span><button id="zin" class="icon-btn" aria-label="Zoom in" data-tip="Zoom in · Ctrl++"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M7.5 10.8h6.6m-3.3-3.3v6.6"/></svg></button></div>
 
     <div class="g view-only doc-only">
       <button id="fitWidthBtn" class="fit-btn" type="button" title="Fit page width">Fit Width</button>
       <button id="fitPageBtn" class="fit-btn" type="button" title="Fit entire page">Fit Page</button>
+      <button id="nightPdfBtn" class="icon-btn" type="button" aria-label="Toggle night page filter" data-tip="Night page filter" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4M21 5h-4"/></svg></button>
     </div>
 
-    <div id="pageNav" class="page-nav" aria-label="Page navigation"><span class="page-label">Page</span><input id="pageJump" type="number" min="1" value="1" aria-label="Current page" title="Enter page number and press Enter"><span aria-hidden="true">/</span><span id="pageTotal">0</span></div>
+    <div id="pageNav" class="page-nav" aria-label="Page navigation">
+      <button id="prevPageBtn" class="page-step-btn" type="button" aria-label="Previous page" title="Previous page ([)"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span class="page-label">Page</span><input id="pageJump" type="number" min="1" value="1" aria-label="Current page" title="Enter page number and press Enter"><span aria-hidden="true">/</span><span id="pageTotal">0</span>
+      <button id="nextPageBtn" class="page-step-btn" type="button" aria-label="Next page" title="Next page (])"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
 
     <button id="lockBadgeBtn" class="lock-pill" type="button" hidden title="Change whether download keeps or removes password">Locked on save</button>
-    <button id="dl" class="pri icon-btn" aria-label="Download PDF" data-tip="Download PDF"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></button>
+    <div class="g" style="margin-left:auto;">
+      <button id="shortcutsBtn" class="icon-btn tip-right" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts · ?"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/></svg></button>
+      <button class="theme-toggle icon-btn tip-right" type="button" aria-label="Switch to dark mode" data-tip="Dark mode" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.93 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.93 7.07 1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+      <button id="dl" class="pri icon-btn tip-right" style="margin-left:0;" aria-label="Download PDF" data-tip="Download PDF"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></button>
+    </div>
   </div>
   <div class="row edit-row">
     <div class="g">
@@ -43,6 +57,7 @@
       <button data-t="edit" class="icon-btn" aria-label="Edit text" data-tip="Edit existing text" data-label="Edit"><svg viewBox="0 0 24 24"><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-2L4 18v2ZM13.5 7.5l3 3"/></svg></button>
       <button data-t="text" class="icon-btn" aria-label="Add text" data-tip="Add text" data-label="Text"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2M12 4v16m-4 0h8"/></svg></button>
       <button data-t="draw" class="icon-btn" aria-label="Draw" data-tip="Freehand draw · switch to Select to move or delete" data-label="Draw"><svg viewBox="0 0 24 24"><path d="M4 17c4-8 6 5 10-3s5-5 6-7M3 21h18"/></svg></button>
+      <button id="signBtn" class="icon-btn" type="button" aria-label="Add signature" data-tip="Add signature · draw or type" data-label="Sign"><svg viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3Z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
       <button id="img" class="icon-btn" aria-label="Add image" data-tip="Add image" data-label="Image"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button>
       <button id="imgPage" class="icon-btn" aria-label="Add image as a new page" data-tip="Add image as a full PDF page" data-label="Image page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5"/><rect x="8.5" y="12" width="8" height="6" rx=".8"/><circle cx="11" cy="14" r=".8"/><path d="m9 17 2.5-2 2 1.5 1.5-1"/></svg></button>
       <button id="blank" class="icon-btn" aria-label="Add blank page" data-tip="Add blank page" data-label="Page"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v6h5M12 12v6m-3-3h6"/></svg></button>
@@ -98,10 +113,107 @@
   </div>
 </div>
 
+<!-- Full-window drop overlay -->
+<div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+  <div class="drop-overlay-card">
+    Drop PDF or image here
+    <span>Open a PDF, or place an image onto the current page</span>
+  </div>
+</div>
+
+<!-- Signature pad modal -->
+<div id="sigModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="sigModalTitle">
+  <div class="modal-card sig-modal-card">
+    <h2 id="sigModalTitle">Add signature</h2>
+    <p>Draw or type your signature. It is placed as a transparent image you can move, resize, rotate, and save into the PDF.</p>
+    <div class="sig-tabs" role="tablist">
+      <button id="sigTabDraw" type="button" class="on" role="tab" aria-selected="true">Draw</button>
+      <button id="sigTabType" type="button" role="tab" aria-selected="false">Type</button>
+    </div>
+
+    <div id="sigPaneDraw">
+      <div class="sig-canvas-wrap">
+        <canvas id="sigCanvas" aria-label="Draw your signature"></canvas>
+        <div class="sig-baseline" aria-hidden="true"></div>
+        <div class="sig-hint" aria-hidden="true">Sign above the line</div>
+      </div>
+      <div class="sig-tools">
+        <div class="sig-inks" role="group" aria-label="Ink color">
+          <button type="button" class="sig-ink on" data-sig-ink="#111827" style="background:#111827" aria-label="Black ink"></button>
+          <button type="button" class="sig-ink" data-sig-ink="#1d4ed8" style="background:#1d4ed8" aria-label="Blue ink"></button>
+          <button type="button" class="sig-ink" data-sig-ink="#0f766e" style="background:#0f766e" aria-label="Teal ink"></button>
+          <button type="button" class="sig-ink" data-sig-ink="#be123c" style="background:#be123c" aria-label="Crimson ink"></button>
+        </div>
+        <button id="sigClearBtn" type="button">Clear</button>
+      </div>
+    </div>
+
+    <div id="sigPaneType" hidden>
+      <input id="sigTypeInput" class="rename-input" type="text" placeholder="Type your full name" maxlength="60" autocomplete="off">
+      <div id="sigTypePreview" class="sig-type-preview">Your Name</div>
+      <div class="sig-styles" role="group" aria-label="Signature style">
+        <button type="button" class="on" data-sig-style="0">Script</button>
+        <button type="button" data-sig-style="1">Classic</button>
+        <button type="button" data-sig-style="2">Modern</button>
+      </div>
+    </div>
+
+    <label class="check-row" style="margin-bottom:10px;">
+      <input id="sigSaveCheck" type="checkbox" checked>
+      <span>Save locally for quick reuse</span>
+    </label>
+
+    <div id="sigSavedWrap" class="sig-saved-wrap" hidden>
+      <div class="sig-saved-head">Saved signatures (click to insert)</div>
+      <div id="sigSavedList" class="sig-saved-list"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="sigCancelBtn" type="button">Cancel</button>
+      <button id="sigInsertBtn" class="pri" type="button">Insert signature</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rename PDF modal -->
+<div id="renameModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="renameModalTitle">
+  <div class="modal-card">
+    <h2 id="renameModalTitle">Rename PDF</h2>
+    <p>Choose the filename used when you download this PDF.</p>
+    <input id="renameInput" class="rename-input" type="text" maxlength="120" placeholder="document">
+    <div class="modal-actions">
+      <button id="renameCancelBtn" type="button">Cancel</button>
+      <button id="renameSaveBtn" class="pri" type="button">Save name</button>
+    </div>
+  </div>
+</div>
+
+<!-- Keyboard shortcuts modal -->
+<div id="shortcutsModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle">
+  <div class="modal-card">
+    <h2 id="shortcutsModalTitle">Keyboard shortcuts</h2>
+    <p>Handy shortcuts for viewing and editing PDFs faster.</p>
+    <dl class="kbd-list">
+      <dt>Previous / next page</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd>
+      <dt>Zoom in / out</dt><dd><kbd>Ctrl</kbd><kbd>+</kbd> / <kbd>-</kbd></dd>
+      <dt>Reset zoom (100%)</dt><dd><kbd>Ctrl</kbd><kbd>0</kbd></dd>
+      <dt>Undo / Redo (Edit)</dt><dd><kbd>Ctrl</kbd><kbd>Z</kbd> / <kbd>Shift</kbd><kbd>Z</kbd></dd>
+      <dt>Copy / Paste object (Edit)</dt><dd><kbd>Ctrl</kbd><kbd>C</kbd> / <kbd>V</kbd></dd>
+      <dt>Delete selected (Edit)</dt><dd><kbd>Del</kbd> or <kbd>Backspace</kbd></dd>
+      <dt>Deselect / close modal</dt><dd><kbd>Esc</kbd></dd>
+      <dt>Show this help</dt><dd><kbd>?</kbd></dd>
+    </dl>
+    <div class="modal-actions">
+      <button id="shortcutsCloseBtn" class="pri" type="button">Got it</button>
+    </div>
+  </div>
+</div>
+
 <input type="file" id="fileIn" accept="application/pdf,.pdf" hidden>
 <input type="file" id="imgIn" accept="image/*" hidden>
 <input type="file" id="imgPageIn" accept="image/*" hidden>
 
+<script src="../js/theme.js"></script>
 <script>
 (function(){
   var CDN='https://cdn.jsdelivr.net/npm/',local=true;
@@ -113,6 +225,7 @@
   .then(function(){return load('../js/crypto-helper.js')})
   .then(function(){window.WORKER_SRC=local?'../vendor/pdf.worker.min.js':CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return load('../js/app.js')})
   .then(function(){return load('../js/editor-view.js')})
+  .then(function(){return load('../js/signature.js')})
   .catch(function(e){document.getElementById('empty').insertAdjacentHTML('afterbegin','<p style="color:#c81e1e">'+e.message+'</p>')});
 })();
 </script>
